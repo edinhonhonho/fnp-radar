@@ -129,3 +129,6 @@ Pese mais o que afeta muitos municípios, o que tem prazo e o que traz número o
 
 Por que ler: diga em uma frase o que a equipe ganha lendo (ex.: "Muda o limite de velocidade padrão que as prefeituras sinalizam").$regua$
 where id = 1 and texto_atualidade is null;
+
+-- Faz a API do Supabase enxergar as colunas novas na hora.
+notify pgrst, 'reload schema';
