@@ -211,6 +211,14 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
 .leitura-meta { font-size: var(--t-14); color: #ffffffb3; }
 .leitura-dica { font-size: var(--t-14); color: #ffffffa6; max-width: 52ch; }
 
+.fora-do-radar {
+  width: min(100%, 560px); padding-top: 14px; border-top: 1px solid #ffffff26;
+  font-size: var(--t-14); color: #ffffffcc; display: grid; gap: 4px; justify-items: center; text-align: center;
+}
+.fora-do-radar strong { color: #fff; }
+.fora-do-radar ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.fora-do-radar a, .fora-do-radar button { color: var(--amarelo); font-weight: 700; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+
 .agente { display: grid; gap: 16px; align-content: start; }
 .esteira, .mesa { border-radius: var(--raio-g); border: 1px solid var(--linha); background: var(--painel); padding: 20px 22px; }
 .esteira { position: relative; overflow: hidden; }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { dataCurta, diasAte, textoPrazo } from "./formato";
 import { ROTULO_TIPO, type Oportunidade } from "./tipos";
 
@@ -16,6 +16,7 @@ interface Props {
   horizonte: number;
   aoAbrir: (o: Oportunidade) => void;
   selecionado?: number | null;
+  rodape?: ReactNode;
 }
 
 interface Ponto {
@@ -36,7 +37,7 @@ function hash(s: string): number {
   return (h >>> 0) / 4294967295;
 }
 
-export function Varredura({ itens, horizonte, aoAbrir, selecionado }: Props) {
+export function Varredura({ itens, horizonte, aoAbrir, selecionado, rodape }: Props) {
   const [foco, setFoco] = useState<number | null>(null);
 
   const pontos: Ponto[] = useMemo(() => {
@@ -149,6 +150,7 @@ export function Varredura({ itens, horizonte, aoAbrir, selecionado }: Props) {
           </span>
         )}
       </figcaption>
+      {rodape}
     </figure>
   );
 }

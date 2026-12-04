@@ -293,6 +293,24 @@ function Radar(props: {
         .slice(0, 6),
     [naLinha],
   );
+  // O radar só desenha editais e prêmios em aberto com prazo dentro do alcance (ou sem data).
+  // O resto é contado aqui para ninguém achar que sumiu.
+  const fora = useMemo(() => {
+    let encerrados = 0;
+    let alem = 0;
+    for (const o of naLinha) {
+      const d = diasAte(o.prazo);
+      if (d !== null && d < 0) encerrados++;
+      else if (d !== null && d > horizonte) alem++;
+    }
+    return {
+      sinais: abertas.length - naLinha.length,
+      encerrados,
+      alem,
+      decididos: itens.filter((o) => !["novo", "avaliando", "vai_submeter", "arquivado"].includes(o.status)).length,
+    };
+  }, [itens, abertas, naLinha, horizonte]);
+  const noRadar = naLinha.length - fora.encerrados - fora.alem;
   const ultima = execucoes[0];
   const e = ultima?.estatisticas ?? {};
   const etapas = [
@@ -328,7 +346,43 @@ function Radar(props: {
       </header>
 
       <div className="radar-palco">
-        <Varredura itens={naLinha} horizonte={horizonte} aoAbrir={aoAbrir} selecionado={gaveta} />
+        <Varredura
+          itens={naLinha}
+          horizonte={horizonte}
+          aoAbrir={aoAbrir}
+          selecionado={gaveta}
+          rodape={
+            <div className="fora-do-radar">
+              <p>
+                <strong>{noRadar} no radar.</strong>{" "}
+                {fora.sinais + fora.encerrados + fora.alem + fora.decididos === 0 ? "Nada ficou de fora." : "Fora dele:"}
+              </p>
+              <ul>
+                {fora.sinais > 0 && (
+                  <li>
+                    {fora.sinais} {fora.sinais === 1 ? "sinal, que não tem prazo" : "sinais, que não têm prazo"}. <a href="#sinais">Ver sinais</a>
+                  </li>
+                )}
+                {fora.alem > 0 && (
+                  <li>
+                    {fora.alem} {fora.alem === 1 ? "fecha" : "fecham"} depois de {horizonte} dias.{" "}
+                    {horizonte < 180 && <button onClick={() => setHorizonte(180)}>Ampliar para 180 dias</button>}
+                  </li>
+                )}
+                {fora.encerrados > 0 && (
+                  <li>
+                    {fora.encerrados} com prazo já encerrado. <button onClick={() => irParaTriagem("novo")}>Revisar na Triagem</button>
+                  </li>
+                )}
+                {fora.decididos > 0 && (
+                  <li>
+                    {fora.decididos} já {fora.decididos === 1 ? "decidido" : "decididos"} pela equipe (submetidos ou descartados).
+                  </li>
+                )}
+              </ul>
+            </div>
+          }
+        />
 
         <aside className="agente">
           <section className={`esteira exec-${ultima?.status ?? "nenhuma"}`} aria-label="Última varredura do agente">
