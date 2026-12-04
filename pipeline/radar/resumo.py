@@ -38,16 +38,6 @@ def _valor(o: dict) -> str:
     return ""
 
 
-def _prazo(iso: str | None) -> str:
-    if not iso:
-        return ""
-    try:
-        d = date.fromisoformat(iso[:10])
-    except ValueError:
-        return iso
-    return f"prazo {d.day} de {MESES[d.month - 1][:3]}"
-
-
 def _ordenar(itens: list[dict]) -> list[dict]:
     return sorted(itens, key=lambda o: (o.get("prazo") or "9999-12-31", -int(o.get("nota") or 0)))
 
@@ -148,17 +138,49 @@ def markdown(itens: list[dict], estat: dict, noticias: list[dict] | None = None)
     return "\n".join(linhas)
 
 
-def _secao(titulo: str, conteudo: str, nota: str = "") -> str:
-    sub = f'<div style="font:400 13px/1.4 {FONTE};color:{TEXTO_2};margin-top:2px">{html.escape(nota)}</div>' if nota else ""
-    return f"""<tr><td style="padding:28px 0 4px">
-<div style="font:800 18px/1.3 {FONTE};color:{MARINHO}">{html.escape(titulo)}</div>{sub}
-</td></tr>{conteudo}"""
+def _secao(titulo: str, nota: str, conteudo: str) -> str:
+    return f"""<tr><td class="px" style="padding:30px 32px 6px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td style="font:800 17px/1.3 {FONTE};color:{MARINHO}">{html.escape(titulo)}</td>
+<td class="sem-cel" align="right" style="font:400 12px/1.3 {FONTE};color:{TEXTO_2}">{html.escape(nota)}</td>
+</tr></table></td></tr>{conteudo}"""
 
 
-def _meia_lua(cor: str) -> str:
-    # Marcador de tipo e esfera do painel (a curva do P da FNP), feito com bordas para funcionar em qualquer leitor de e-mail.
-    return (f'<span style="display:inline-block;width:4px;height:7px;border:2px solid {cor};border-left:0;'
-            f'border-radius:0 6px 6px 0;margin-right:6px;vertical-align:0"></span>')
+def _barrinhas(nota: int) -> str:
+    """A mesma régua de cinco tracinhos do painel."""
+    return "".join(
+        f'<span style="display:inline-block;width:9px;height:4px;border-radius:2px;margin-right:2px;'
+        f'background:{AMARELO if i <= nota else LINHA}"></span>'
+        for i in range(1, 6)
+    )
+
+
+def _etiqueta(texto: str, cor: str, fundo: str) -> str:
+    return (f'<span style="display:inline-block;padding:3px 9px;border-radius:99px;background:{fundo};color:{cor};'
+            f'font:700 12px/1.4 {FONTE};margin:0 6px 4px 0">{html.escape(texto)}</span>')
+
+
+def _cartao(cor: str, conteudo: str) -> str:
+    return f"""<tr><td class="px" style="padding:8px 32px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINHA};border-radius:10px">
+<tr><td width="4" style="background:{cor};border-radius:10px 0 0 10px;font-size:0;line-height:0">&nbsp;</td>
+<td style="padding:14px 18px 15px">{conteudo}</td></tr></table></td></tr>"""
+
+
+def _prazo_etiqueta(iso: str | None, hoje: date) -> str:
+    if not iso:
+        return ""
+    try:
+        d = date.fromisoformat(iso[:10])
+    except ValueError:
+        return ""
+    faltam = (d - hoje).days
+    data = f"{d.day} de {MESES[d.month - 1][:3]}"
+    if faltam < 0:
+        return _etiqueta(f"fechou em {data}", TEXTO_2, FUNDO)
+    quando = "fecha hoje" if faltam == 0 else ("fecha amanhã" if faltam == 1 else f"fecha em {faltam} dias")
+    urgente = faltam <= 14
+    return _etiqueta(f"{quando}, {data}", "#b42318" if urgente else MARINHO, "#fdecea" if urgente else "#e8eef7")
 
 
 def html_email(itens: list[dict], painel_url: str, noticias: list[dict] | None = None, frases: list[str] | None = None,
@@ -170,61 +192,91 @@ def html_email(itens: list[dict], painel_url: str, noticias: list[dict] | None =
     base = painel_url.rstrip("/") if painel_url else ""
     corpo = []
 
+    # Uma frase no topo diz o que tem no e-mail, sem precisar rolar.
+    partes = []
     if itens:
-        blocos = []
+        partes.append(f"{len(itens)} {'oportunidade nova' if len(itens) == 1 else 'oportunidades novas'}")
+    if ler_hoje:
+        partes.append(f"{len(ler_hoje)} {'notícia para ler hoje' if len(ler_hoje) == 1 else 'notícias para ler hoje'}")
+    if outras:
+        partes.append(f"{len(outras)} {'outra notícia' if len(outras) == 1 else 'outras notícias'} resumidas")
+    chamada = (", ".join(partes[:-1]) + " e " + partes[-1]) if len(partes) > 1 else (partes[0] if partes else "Nada novo")
+    chamada = chamada[0].upper() + chamada[1:] + "."
+
+    if itens:
+        cartoes = []
         for o in _ordenar(itens):
-            meta = " · ".join(x for x in [o.get("financiador") or "", _prazo(o.get("prazo")), _valor(o)] if x)
-            cor = {"edital": MARINHO, "premio": "#8a6300", "sinal": VERDE}.get(o["tipo"], MARINHO)
-            blocos.append(f"""<tr><td style="padding:14px 0;border-bottom:1px solid {LINHA}">
-<div style="font:700 12px/1.4 {FONTE};color:{cor}">{_meia_lua(cor)}{ROTULO_TIPO.get(o['tipo'], o['tipo'])}<span style="color:{TEXTO_2};font-weight:400"> · nota {o['nota']}</span></div>
-<a href="{html.escape(o['url'])}" style="display:block;margin-top:4px;font:800 16px/1.35 {FONTE};color:{MARINHO};text-decoration:none">{html.escape(o['titulo'])}</a>
-<div style="font:400 13px/1.5 {FONTE};color:{TEXTO_2};margin-top:2px">{html.escape(meta)}</div>
-<div style="font:400 14px/1.55 {FONTE};color:#24324a;margin-top:6px">{html.escape(o.get('resumo') or '')}</div>
-</td></tr>""")
-        corpo.append(_secao("Oportunidades novas", "".join(blocos), "Editais, prêmios e sinais encontrados hoje"))
+            cor = {"edital": MARINHO, "premio": AMARELO, "sinal": VERDE}.get(o["tipo"], MARINHO)
+            cor_txt = {"edital": MARINHO, "premio": "#8a6300", "sinal": VERDE}.get(o["tipo"], MARINHO)
+            etiquetas = _prazo_etiqueta(o.get("prazo"), hoje) + (_etiqueta(_valor(o), MARINHO, "#e8eef7") if _valor(o) else "")
+            cartoes.append(_cartao(cor, f"""
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td style="font:700 12px/1.4 {FONTE};color:{cor_txt}">{ROTULO_TIPO.get(o['tipo'], o['tipo'])}<span style="font-weight:400;color:{TEXTO_2}">{' · ' + html.escape(o['financiador']) if o.get('financiador') else ''}</span></td>
+<td align="right" style="white-space:nowrap" title="nota {o['nota']} de 5">{_barrinhas(int(o.get('nota') or 0))}</td>
+</tr></table>
+<a href="{html.escape(o['url'])}" style="display:block;margin:5px 0 0;font:800 17px/1.35 {FONTE};color:{MARINHO};text-decoration:none">{html.escape(o['titulo'])}</a>
+<div style="font:400 14px/1.55 {FONTE};color:#33415c;margin:6px 0 0">{html.escape(o.get('resumo') or '')}</div>
+{f'<div style="margin-top:10px">{etiquetas}</div>' if etiquetas else ''}"""))
+        corpo.append(_secao("Oportunidades novas", "editais, prêmios e sinais", "".join(cartoes)))
 
     if ler_hoje:
-        blocos = []
+        cartoes = []
         for n in ler_hoje:
             escopo = n.get("escopo") or "indefinido"
             cor = COR_ESCOPO.get(escopo, TEXTO_2)
-            rotulo = " · ".join(x for x in [ROTULO_ESCOPO.get(escopo, ""), _lugar(n), n.get("veiculo") or ""] if x)
-            motivo = (f'<div style="margin-top:8px;padding-left:10px;border-left:3px solid {AMARELO};font:400 14px/1.5 {FONTE};color:#24324a">'
-                      f'<b>Por que ler:</b> {html.escape(n["motivo"])}</div>') if n.get("motivo") else ""
-            blocos.append(f"""<tr><td style="padding:14px 0;border-bottom:1px solid {LINHA}">
-<div style="font:700 12px/1.4 {FONTE};color:{cor}">{_meia_lua(cor)}{html.escape(rotulo)}</div>
-<a href="{html.escape(n['url'])}" style="display:block;margin-top:4px;font:800 16px/1.35 {FONTE};color:{MARINHO};text-decoration:none">{html.escape(n['titulo'])}</a>
-<div style="font:400 14px/1.55 {FONTE};color:#24324a;margin-top:6px">{html.escape(n.get('resumo') or '')}</div>{motivo}
-</td></tr>""")
-        corpo.append(_secao("Para ler hoje", "".join(blocos), "Notícias com nota 5 na régua da Atualidade"))
+            barra = {"estadual": AMARELO}.get(escopo, cor)
+            lugar = " · ".join(x for x in [_lugar(n), n.get("veiculo") or ""] if x)
+            motivo = (f'<div style="margin-top:12px;padding:9px 12px;border-radius:8px;background:#fdf6e3;font:400 14px/1.5 {FONTE};color:#33415c">'
+                      f'<b style="color:{MARINHO}">Por que ler:</b> {html.escape(n["motivo"])}</div>') if n.get("motivo") else ""
+            cartoes.append(_cartao(barra, f"""
+<div style="font:700 12px/1.4 {FONTE};color:{cor}">{html.escape(ROTULO_ESCOPO.get(escopo, '') or 'Notícia')}<span style="font-weight:400;color:{TEXTO_2}">{' · ' + html.escape(lugar) if lugar else ''}</span></div>
+<a href="{html.escape(n['url'])}" style="display:block;margin:5px 0 0;font:800 17px/1.35 {FONTE};color:{MARINHO};text-decoration:none">{html.escape(n['titulo'])}</a>
+<div style="font:400 14px/1.55 {FONTE};color:#33415c;margin:6px 0 0">{html.escape(n.get('resumo') or '')}</div>{motivo}"""))
+        corpo.append(_secao("Para ler hoje", "notícias com nota 5", "".join(cartoes)))
 
     if outras:
-        itens_frase = "".join(
-            f'<li style="margin:0 0 8px;font:400 14px/1.55 {FONTE};color:#24324a">{html.escape(f)}</li>' for f in frases
+        linhas = "".join(
+            f"""<tr><td width="18" valign="top" style="padding:9px 0 0"><span style="display:block;width:10px;height:4px;border-radius:2px;background:{AMARELO}"></span></td>
+<td style="padding:2px 0 8px;font:400 15px/1.55 {FONTE};color:#33415c">{html.escape(f)}</td></tr>"""
+            for f in frases
         )
-        link = (f'<a href="{html.escape(base)}/#atualidade" style="color:{AZUL};font-weight:700">'
-                f'Ver as {len(outras)} no painel</a>') if base else f"{len(outras)} no painel"
-        conteudo = f"""<tr><td style="padding:10px 0 0">
-<ul style="margin:0;padding-left:18px">{itens_frase}</ul>
-<div style="font:400 14px/1.5 {FONTE};margin-top:6px">{link}</div>
-</td></tr>"""
-        corpo.append(_secao("O resto do dia", conteudo, f"{len(outras)} {'notícia' if len(outras) == 1 else 'notícias'} com nota de 2 a 4, resumidas"))
+        link = (f'<a href="{html.escape(base)}/#atualidade" style="font:700 14px {FONTE};color:{AZUL};text-decoration:none">'
+                f'Ver as {len(outras)} notícias no painel &rsaquo;</a>') if base else ""
+        corpo.append(_secao("O resto do dia", f"{len(outras)} notícias de nota 2 a 4", f"""<tr><td class="px" style="padding:8px 32px 0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{linhas}</table>
+<div style="padding:6px 0 0">{link}</div></td></tr>"""))
 
-    botao = (f'<a href="{html.escape(base)}" style="display:inline-block;padding:10px 18px;border-radius:99px;background:{MARINHO};'
-             f'color:#fff;font:700 14px {FONTE};text-decoration:none">Abrir o Radar mobilidade</a>') if base else ""
+    logo = (f'<img src="{html.escape(base)}/marca/fnp-logo-email.png" width="132" height="35" alt="FNP" '
+            f'style="display:block;border:0;width:132px;height:auto">') if base else f'<b style="font:800 18px {FONTE};color:{MARINHO}">FNP</b>'
+    botao = (f'<a href="{html.escape(base)}" style="display:inline-block;padding:12px 22px;border-radius:99px;background:{MARINHO};'
+             f'color:#ffffff;font:700 14px {FONTE};text-decoration:none">Abrir o Radar mobilidade</a>') if base else ""
     rodape = ("Você recebe este e-mail por ser da equipe do Radar mobilidade. Para parar, abra o painel, clique na sua foto "
               "no canto de cima e desligue “Receber o e-mail diário”.")
-    data = f"{hoje.day} de {MESES[hoje.month - 1]} de {hoje.year}"
-    return f"""<!DOCTYPE html><html lang="pt-BR"><body style="margin:0;padding:0;background:{FUNDO}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{FUNDO}"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#ffffff;border-radius:14px">
-<tr><td style="padding:22px 28px;background:{MARINHO};border-radius:14px 14px 0 0">
-<div style="font:800 18px/1.2 {FONTE};color:#ffffff">Radar mobilidade</div>
-<div style="font:400 13px/1.4 {FONTE};color:#c9d4e6;margin-top:2px">{data}</div>
-</td></tr>
-<tr><td style="padding:0 28px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{''.join(corpo)}</table></td></tr>
-<tr><td style="padding:20px 28px 26px">{botao}
-<p style="font:400 12px/1.5 {FONTE};color:{TEXTO_2};margin:18px 0 0">{rodape}</p></td></tr>
+    dia_semana = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"][hoje.weekday()]
+    data = f"{dia_semana}, {hoje.day} de {MESES[hoje.month - 1]}"
+    listra = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+              f'<td width="70%" style="height:5px;background:{MARINHO};font-size:0;line-height:0;border-radius:12px 0 0 0">&nbsp;</td>'
+              f'<td width="15%" style="height:5px;background:{AMARELO};font-size:0;line-height:0">&nbsp;</td>'
+              f'<td width="15%" style="height:5px;background:{VERDE};font-size:0;line-height:0;border-radius:0 12px 0 0">&nbsp;</td></tr></table>')
+    return f"""<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="light"><title>Radar mobilidade</title>
+<style>@media (max-width:480px){{.px{{padding-left:16px!important;padding-right:16px!important}}.sem-cel{{display:none!important}}}}</style></head>
+<body style="margin:0;padding:0;background:{FUNDO}">
+<div style="display:none;max-height:0;overflow:hidden">{html.escape(chamada)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{FUNDO}"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;background:#ffffff;border-radius:12px">
+<tr><td>{listra}</td></tr>
+<tr><td class="px" style="padding:22px 32px 0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td valign="middle">{logo}</td>
+<td align="right" valign="middle" style="font:700 13px/1.3 {FONTE};color:{MARINHO}">Radar mobilidade<br><span style="font-weight:400;color:{TEXTO_2}">{data}</span></td>
+</tr></table></td></tr>
+<tr><td class="px" style="padding:26px 32px 4px;border-bottom:1px solid {LINHA}">
+<div style="font:800 24px/1.3 {FONTE};color:{MARINHO};padding-bottom:22px">{html.escape(chamada)}</div></td></tr>
+{''.join(corpo)}
+<tr><td class="px" style="padding:30px 32px 30px">{botao}</td></tr>
+<tr><td class="px" style="padding:18px 32px 24px;background:{FUNDO};border-radius:0 0 12px 12px;border-top:1px solid {LINHA}">
+<p style="font:400 12px/1.55 {FONTE};color:{TEXTO_2};margin:0">{rodape}</p></td></tr>
 </table></td></tr></table></body></html>"""
 
 
