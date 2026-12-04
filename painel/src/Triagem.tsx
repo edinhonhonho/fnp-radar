@@ -184,10 +184,6 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
                 <dt className="tipo-premio">Prêmio</dt>
                 <dd>Reconhece uma iniciativa que já existe ou já deu resultado. A inscrição também tem prazo e costuma render dinheiro ou visibilidade.</dd>
               </div>
-              <div>
-                <dt className="tipo-sinal">Sinais</dt>
-                <dd>Anúncios de financiadores que ainda não têm inscrição ficam na seção <a href="#sinais">Sinais</a>. Notícias de política e obras ficam em <a href="#atualidade">Atualidade</a>.</dd>
-              </div>
             </dl>
             <div className="guia-tipos-pe">
               <button onClick={() => mostrarGuia(false)}>Entendi, esconder</button>

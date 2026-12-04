@@ -167,40 +167,16 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
       </header>
 
       <div className="atualidade-corpo">
-        <aside className="atualidade-filtros" aria-label="Filtros">
-          <input type="search" placeholder="Buscar nas notícias" value={f.texto} onChange={(e) => mudar({ texto: e.target.value })} />
-
-          <fieldset>
-            <legend>Esfera</legend>
-            <div className="opcoes">
-              {ESFERAS.map((e) => (
-                <button key={e} className={`opcao esfera-${e}`} aria-pressed={f.esferas.includes(e)} onClick={() => mudar({ esferas: alternar(f.esferas, e) })}>
-                  <i aria-hidden />
-                  {ROTULO_ESCOPO[e]}
-                  <span>{porEsfera[e]}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>Fonte</legend>
-            <div className="opcoes">
-              {CATEGORIAS.map((c) => (
-                <button key={c} className="opcao" aria-pressed={f.categorias.includes(c)} onClick={() => mudar({ categorias: alternar(f.categorias, c) })}>
-                  {ROTULO_CATEGORIA[c]}
-                  <span>{porCategoria[c]}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>
-              Estado
-              {f.uf && <button className="limpar" onClick={() => mudar({ uf: "", municipio: "" })}>ver todos</button>}
-            </legend>
-            <div className="mapa-uf" role="group" aria-label="Notícias por estado">
+        <aside className="atualidade-onde" aria-label="Filtrar por lugar">
+          <div className="onde-cabeca">
+            <h2>Onde</h2>
+            {f.uf ? (
+              <button className="limpar" onClick={() => mudar({ uf: "", municipio: "" })}>Todo o Brasil</button>
+            ) : (
+              <span>Clique num estado</span>
+            )}
+          </div>
+          <div className="mapa-uf" role="group" aria-label="Notícias por estado">
               {GRADE.map(([uf, x, y]) => {
                 const n = porUf[uf] ?? 0;
                 const forca = n ? 0.18 + 0.82 * (n / maxUf) : 0;
@@ -220,39 +196,67 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
                   </button>
                 );
               })}
-            </div>
-            {f.uf && (
+          </div>
+          {f.uf && (
+            <label className="onde-cidade">
+              <span>{NOME_UF[f.uf]}</span>
               <select aria-label="Município" value={f.municipio} onChange={(e) => mudar({ municipio: e.target.value })}>
-                <option value="">Todo o estado de {NOME_UF[f.uf]}</option>
+                <option value="">Todas as cidades</option>
                 {cidades.map(([c, n]) => (
                   <option key={c} value={c}>{c} ({n})</option>
                 ))}
               </select>
-            )}
-          </fieldset>
-
-          <fieldset>
-            <legend>Tema e período</legend>
-            <select aria-label="Tema" value={f.tema} onChange={(e) => mudar({ tema: e.target.value })}>
-              <option value="">Todos os temas</option>
-              {Object.entries(ROTULO_TEMA).filter(([k]) => k !== "outro").map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </select>
-            <div className="periodo" role="radiogroup" aria-label="Período">
-              {PERIODOS.map((d) => (
-                <button key={d} role="radio" aria-checked={f.dias === d} onClick={() => mudar({ dias: d })}>
-                  {d} dias
-                </button>
-              ))}
-            </div>
-            <label className="check">
-              <input type="checkbox" checked={f.destaques} onChange={(e) => mudar({ destaques: e.target.checked })} /> Só os destaques da equipe
             </label>
-          </fieldset>
+          )}
         </aside>
 
+
         <section className="noticias" aria-label="Notícias">
+          <div className="atualidade-barra" aria-label="Filtros">
+            <div className="barra-linha">
+              <input type="search" placeholder="Buscar nas notícias" value={f.texto} onChange={(e) => mudar({ texto: e.target.value })} />
+              <select aria-label="Tema" value={f.tema} onChange={(e) => mudar({ tema: e.target.value })}>
+                <option value="">Todos os temas</option>
+                {Object.entries(ROTULO_TEMA).filter(([k]) => k !== "outro").map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+              <div className="periodo" role="radiogroup" aria-label="Período">
+                {PERIODOS.map((d) => (
+                  <button key={d} role="radio" aria-checked={f.dias === d} onClick={() => mudar({ dias: d })}>
+                    {d} dias
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="barra-linha">
+              <div className="grupo-filtro" role="group" aria-label="Esfera">
+                <span className="grupo-rotulo">Esfera</span>
+                {ESFERAS.map((e) => (
+                  <button key={e} className={`opcao esfera-${e}`} aria-pressed={f.esferas.includes(e)} onClick={() => mudar({ esferas: alternar(f.esferas, e) })}>
+                    <i aria-hidden />
+                    {ROTULO_ESCOPO[e]}
+                    <span>{porEsfera[e]}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="grupo-filtro" role="group" aria-label="Fonte">
+                <span className="grupo-rotulo">Fonte</span>
+                {CATEGORIAS.map((c) => (
+                  <button key={c} className="opcao" aria-pressed={f.categorias.includes(c)} onClick={() => mudar({ categorias: alternar(f.categorias, c) })}>
+                    {ROTULO_CATEGORIA[c]}
+                    <span>{porCategoria[c]}</span>
+                  </button>
+                ))}
+              </div>
+              <button className="opcao opcao-destaque" aria-pressed={f.destaques} onClick={() => mudar({ destaques: !f.destaques })}>
+                <svg viewBox="0 0 20 20" aria-hidden>
+                  <path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z" />
+                </svg>
+                Destaques
+              </button>
+            </div>
+          </div>
           <p className="noticias-conta">
             {lista.length === 1 ? "1 notícia" : `${lista.length} notícias`} nos últimos {f.dias} dias
             {temFiltro && (
