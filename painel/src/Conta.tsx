@@ -152,7 +152,7 @@ export function Conta({ eu, nome, foto, membros, aoMudar, aoErro, aoSair }: Prop
             <p className="ajuda">
               {semColunaEmail
                 ? "Um admin precisa rodar supabase/equipe.sql no Supabase para cada pessoa poder escolher."
-                : "Chega depois da rodada das 7h17 quando há novidade: oportunidades novas, notícias com nota 5 e um resumo do resto."}
+                : "Um e-mail por manhã, só nos dias com novidade: oportunidades novas, as notícias mais importantes e um resumo das demais."}
             </p>
           </section>
 
