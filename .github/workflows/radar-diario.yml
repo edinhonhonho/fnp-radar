@@ -1,0 +1,58 @@
+name: Radar diário de editais
+
+on:
+  schedule:
+    # 10:17 UTC = 07:17 em Brasília, todos os dias. O GitHub pode atrasar alguns minutos.
+    - cron: "17 10 * * *"
+  workflow_dispatch:
+    inputs:
+      seco:
+        description: "Teste sem gravar no banco"
+        type: boolean
+        default: false
+
+concurrency:
+  group: radar-diario
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Testes
+        run: python -m pytest -q
+
+      - name: Rodar o radar
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          MODELO_TRIAGEM: ${{ vars.MODELO_TRIAGEM }}
+          MODELO_BUSCA: ${{ vars.MODELO_BUSCA }}
+          SMTP_USUARIO: ${{ secrets.SMTP_USUARIO }}
+          SMTP_SENHA: ${{ secrets.SMTP_SENHA }}
+          RESUMO_PARA: ${{ vars.RESUMO_PARA }}
+          PAINEL_URL: ${{ vars.PAINEL_URL }}
+        run: |
+          # variáveis vazias não devem apagar os padrões do código
+          for v in LLM_API_KEY LLM_BASE_URL MODELO_TRIAGEM MODELO_BUSCA; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          if [ "${{ inputs.seco }}" = "true" ]; then python -m radar --seco; else python -m radar; fi

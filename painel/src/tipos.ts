@@ -1,0 +1,133 @@
+export type Tipo = "edital" | "premio" | "sinal";
+export type Status = "novo" | "avaliando" | "vai_submeter" | "submetido" | "descartado" | "arquivado";
+
+export interface Oportunidade {
+  id: number;
+  tipo: Tipo;
+  titulo: string;
+  financiador: string | null;
+  url: string;
+  urls_alternativas: string[];
+  resumo: string | null;
+  elegiveis: string[];
+  abrangencia: string | null;
+  valor_min: number | null;
+  valor_max: number | null;
+  moeda: string | null;
+  prazo: string | null;
+  temas: string[];
+  nota: number;
+  justificativa: string | null;
+  origem: string | null;
+  consulta: string | null;
+  ocorrencias: number;
+  status: Status;
+  responsavel: string | null;
+  anotacoes: string | null;
+  descoberto_em: string;
+  atualizado_em: string;
+}
+
+export interface Fonte {
+  id: number;
+  nome: string;
+  url: string;
+  tipo: "pagina" | "agregador" | "rss";
+  financiador: string | null;
+  ativo: boolean;
+  observacao: string | null;
+  ultima_verificacao: string | null;
+  ultimo_status: string | null;
+  links_novos_ultima: number;
+  falhas_seguidas: number;
+  criado_por: string | null;
+}
+
+export interface Busca {
+  id: number;
+  consulta: string;
+  motor: "gemini" | "google_news" | "ddg";
+  idioma: "pt" | "en" | "es";
+  ativo: boolean;
+  criado_por: string | null;
+}
+
+export interface Perfil {
+  id: 1;
+  texto: string;
+  nota_minima_resumo: number;
+  palavras_extras: string[];
+  atualizado_em: string;
+  atualizado_por: string | null;
+}
+
+export interface Membro {
+  email: string;
+  nome: string | null;
+  papel: "admin" | "membro";
+}
+
+export interface Execucao {
+  id: number;
+  iniciado_em: string;
+  terminado_em: string | null;
+  status: "rodando" | "ok" | "parcial" | "erro";
+  estatisticas: Record<string, number>;
+  log: string | null;
+}
+
+export interface Historico {
+  id: number;
+  oportunidade_id: number;
+  autor: string | null;
+  campo: string;
+  de: string | null;
+  para: string | null;
+  em: string;
+}
+
+export const ROTULO_TIPO: Record<Tipo, string> = { edital: "Edital", premio: "Prêmio", sinal: "Sinal" };
+
+export const ROTULO_STATUS: Record<Status, string> = {
+  novo: "Novo",
+  avaliando: "Avaliando",
+  vai_submeter: "Vamos submeter",
+  submetido: "Submetido",
+  descartado: "Descartado",
+  arquivado: "Arquivado",
+};
+
+export const ROTULO_TEMA: Record<string, string> = {
+  transporte_coletivo: "Transporte coletivo",
+  seguranca_viaria: "Segurança viária",
+  mobilidade_ativa: "Mobilidade ativa",
+  clima_transporte: "Clima e transporte",
+  eletromobilidade: "Eletromobilidade",
+  dados_tecnologia: "Dados e tecnologia",
+  planejamento_urbano: "Planejamento urbano",
+  logistica_urbana: "Logística urbana",
+  clima_cidades: "Clima e cidades",
+  outro: "Outro",
+};
+
+export const ROTULO_ELEGIVEL: Record<string, string> = {
+  prefeituras: "Prefeituras",
+  consorcios_redes_municipais: "Consórcios e redes",
+  governos_estaduais: "Estados",
+  governo_federal: "Governo federal",
+  osc: "OSCs",
+  academia: "Academia",
+  empresas: "Empresas",
+  startups: "Startups",
+  pessoas: "Pessoas físicas",
+  nao_informado: "Não informado",
+};
+
+export const ROTULO_ABRANGENCIA: Record<string, string> = {
+  brasil: "Brasil",
+  america_latina: "América Latina",
+  sul_global: "Sul Global",
+  global: "Global",
+  outro_pais: "Outro país",
+  indefinida: "Abrangência não informada",
+};

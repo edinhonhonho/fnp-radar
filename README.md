@@ -1,0 +1,109 @@
+# Radar de editais de mobilidade
+
+Todo dia de manhã, um robô lê as páginas de financiadores, agregadores, feeds e buscas abertas. Ele usa um modelo de linguagem para separar o que é edital, prêmio ou sinal, dá uma nota de 0 a 5 conforme a régua da equipe, remove duplicados e guarda tudo num banco. A equipe acompanha e decide pelo painel.
+
+Custo: zero, usando apenas planos gratuitos (veja "Limites dos planos gratuitos" no fim).
+
+```
+GitHub Actions (todo dia, 7h17)        Supabase (banco + login)        Vercel (painel)
+  pipeline/ em Python  ───────────────►  oportunidades, fontes,  ◄─────  painel/ em React
+  coleta → filtro → Gemini → dedup        buscas, histórico...           radar de prazos, triagem,
+  └─ e-mail com o resumo (opcional)                                       sinais, fontes, arquivo
+```
+
+## O que tem aqui
+
+| Pasta | O que é |
+|---|---|
+| `supabase/schema.sql` | Tabelas, histórico automático de mudanças e regras de acesso (só quem está na equipe vê e edita) |
+| `supabase/seed.sql` | Primeiro admin, régua de avaliação, 13 páginas monitoradas e 16 buscas diárias |
+| `pipeline/` | O robô em Python, com testes |
+| `.github/workflows/radar-diario.yml` | Agenda a execução diária no GitHub |
+| `painel/` | O painel web (Vite + React), que abre em modo demonstração sem banco configurado |
+
+## Instalação (uns 30 minutos, uma vez só)
+
+### 1. Banco no Supabase
+
+1. Em [supabase.com](https://supabase.com), crie um projeto novo no plano Free (o plano grátis permite 2 projetos ativos).
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/schema.sql` e rode.
+3. Abra `supabase/seed.sql`, troque o e-mail do primeiro admin se quiser e rode.
+4. Em **Authentication → Sign In / Providers → Email**, desligue **Confirm email**. É seguro: criar uma conta não dá acesso a nada, porque só entra quem está na tabela `membros`. Sem isso, o envio de e-mail gratuito do Supabase pode não entregar a confirmação.
+5. Em **Project Settings → API**, anote:
+   - a **Project URL**;
+   - a chave **anon / publishable**, que vai para o painel;
+   - a chave **service_role / secret**, que vai só para o GitHub e nunca para o painel.
+
+### 2. Chave do Gemini (grátis)
+
+Em [aistudio.google.com](https://aistudio.google.com), clique em **Get API key** e crie uma chave. Não precisa de cartão.
+
+> No plano gratuito, o Google pode usar as entradas para melhorar os produtos dele. Aqui só passam páginas públicas de editais e a régua da equipe, então isso não deve ser problema. Mesmo assim, não coloque nada confidencial na régua.
+
+### 3. Robô no GitHub
+
+1. Crie um repositório **privado** e envie esta pasta inteira para ele.
+2. Em **Settings → Secrets and variables → Actions → Secrets**, crie:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `GEMINI_API_KEY`
+   - opcional, para o e-mail diário: `SMTP_USUARIO` (um Gmail) e `SMTP_SENHA` (uma [senha de app](https://myaccount.google.com/apppasswords) desse Gmail)
+3. Na aba **Variables**, crie (todas opcionais):
+   - `RESUMO_PARA`: e-mails que recebem o resumo, separados por vírgula
+   - `PAINEL_URL`: o endereço do painel, que entra como link no e-mail
+4. Em **Actions → Radar diário de editais → Run workflow**, marque **Teste sem gravar no banco** e rode. Confira o resumo da execução. Depois rode sem marcar a opção. A partir daí ele roda sozinho todo dia às 7h17 (horário de Brasília).
+
+A primeira execução cria a "linha de base" de cada página. A partir da segunda, ela compara os links com os do dia anterior, e só o que for novo segue para avaliação.
+
+### 4. Painel
+
+**Vercel:** em **Add New → Project**, importe o repositório e em **Root Directory** escolha `painel`. Em **Environment Variables**, crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (a chave anon) e clique em Deploy.
+
+> O painel é um site estático. Se um dia precisar sair da Vercel, ele roda igual no Cloudflare Pages com as mesmas configurações: Root directory `painel`, Build command `npm run build`, Output `dist` e as duas variáveis.
+
+### 5. Equipe
+
+Cada pessoa é incluída por um admin na aba **Equipe** do painel e depois cria a própria senha em **Primeira vez? Criar acesso**, com o mesmo e-mail.
+
+## Uso no dia a dia
+
+- **Radar:** o centro é hoje e a distância até o centro é o tempo até o prazo. Cada ponto é um edital ou prêmio, o tamanho é a nota, e cada financiador fica sempre na mesma direção. O círculo rosado marca os próximos 14 dias. Ao lado, o que o agente leu e triou na última varredura.
+- **Triagem:** a caixa de entrada pelo teclado. `j`/`k` navegam, `a` marca como avaliando, `v` como vamos submeter, `s` como submetido, `d` descarta, `Enter` abre o link e `/` filtra.
+- **Sinais:** anúncios de financiadores que ainda não viraram chamada.
+- **Fontes:** inclui, pausa ou remove páginas, feeds e buscas, e mostra quais estão falhando. Na aba **Régua de avaliação** fica o texto que o modelo usa para dar nota.
+- **Arquivo:** o calendário de quando cada financiador abriu oportunidades e o registro de cada execução.
+- `Ctrl K` (ou `Cmd K`) procura qualquer oportunidade ou leva a qualquer tela. `g` seguido de `r`, `t`, `s`, `f`, `a` ou `e` troca de tela.
+
+**Dica para ampliar a busca de graça:** crie um [Alerta do Google](https://www.google.com/alerts) (por exemplo `"chamada pública" mobilidade`), escolha a entrega por **Feed RSS** e cole o link em Fontes como **Feed RSS**.
+
+## Como o robô decide
+
+1. **Coleta.** Páginas e agregadores: pega os links novos desde ontem. Feeds: pega os itens novos. Buscas: Google via Gemini (com as páginas que o Google usou como fonte) e Google Notícias.
+2. **Filtro barato.** Palavras de tema (mobilidade, ônibus, road safety…) e de oportunidade (edital, grant, prêmio, anuncia…) descartam menus e rodapés antes de gastar a cota do modelo.
+3. **Triagem.** O Gemini lê a página e devolve tipo, resumo, quem pode concorrer, abrangência, valor, prazo, temas e nota, com a justificativa.
+4. **Duplicados.** Junta pelo endereço normalizado (sem `www`, `utm_` etc.) ou por título muito parecido do mesmo financiador. O contador "visto N×" mostra quantas vezes a mesma oportunidade apareceu.
+5. **Histórico.** Nada é apagado. Links já avaliados não são reavaliados, editais vencidos há 30 dias e ainda marcados como novos vão para o arquivo, e cada mudança da equipe fica registrada.
+
+O robô respeita o `robots.txt` dos sites e espera 2 segundos entre acessos ao mesmo site. Sites que bloqueiam robôs (como o Prosas) aparecem como "bloqueada" em Fontes. Nesse caso, use um Alerta do Google.
+
+## Limites dos planos gratuitos
+
+| Serviço | Limite | Uso esperado |
+|---|---|---|
+| GitHub Actions (repo privado) | 2.000 min/mês | ~10–15 min/dia ≈ 450 min/mês |
+| Gemini 2.5 Flash-Lite | Cota diária por projeto; a busca com Google tem 500/dia | 10–40 buscas + 30–50 chamadas de triagem/dia |
+| Supabase Free | 500 MB, 2 projetos; pausa após 7 dias sem uso | A execução diária mantém o projeto ativo |
+| Vercel Hobby | Folgado para um painel interno | — |
+
+Se a cota do Gemini acabar num dia, o que faltou é avaliado no dia seguinte. Para trocar de modelo, crie no GitHub as variáveis `MODELO_TRIAGEM` e `MODELO_BUSCA`. Para usar o Groq na triagem, crie `LLM_BASE_URL=https://api.groq.com/openai/v1`, o segredo `LLM_API_KEY` e `MODELO_TRIAGEM`.
+
+## Desenvolvimento
+
+```bash
+# robô
+cd pipeline && pip install -r requirements.txt && python -m pytest -q
+SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... GEMINI_API_KEY=... python -m radar --seco
+
+# painel (sem .env.local abre em modo demonstração)
+cd painel && npm install && npm run dev
+```

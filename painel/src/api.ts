@@ -1,0 +1,103 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { demo } from "./demo";
+import type { Busca, Execucao, Fonte, Historico, Membro, Oportunidade, Perfil } from "./tipos";
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const chave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+export const MODO_DEMO = !url || !chave;
+export const sb: SupabaseClient | null = MODO_DEMO ? null : createClient(url!, chave!);
+
+function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
+  if (r.error) throw new Error(traduzirErro(r.error.message));
+  return r.data as T;
+}
+
+export function traduzirErro(msg: string): string {
+  if (/Invalid login credentials/i.test(msg)) return "E-mail ou senha incorretos.";
+  if (/Email not confirmed/i.test(msg)) return "Confirme o e-mail antes de entrar, ou peça a um admin para confirmar sua conta no Supabase.";
+  if (/duplicate key/i.test(msg)) return "Já existe um item com esse endereço.";
+  if (/row-level security/i.test(msg)) return "Seu e-mail ainda não está na equipe. Peça a um admin para incluí-lo.";
+  if (/Failed to fetch/i.test(msg)) return "Sem conexão com o banco. Verifique a internet ou se o projeto do Supabase está pausado.";
+  return msg;
+}
+
+export const api = {
+  async oportunidades(): Promise<Oportunidade[]> {
+    if (!sb) return demo.oportunidades;
+    const todas: Oportunidade[] = [];
+    for (let de = 0; ; de += 1000) {
+      const lote = ok(
+        await sb.from("oportunidades").select("*").order("descoberto_em", { ascending: false }).range(de, de + 999),
+      ) as Oportunidade[];
+      todas.push(...lote);
+      if (lote.length < 1000) break;
+    }
+    return todas;
+  },
+  async atualizarOportunidade(id: number, valores: Partial<Oportunidade>): Promise<Oportunidade> {
+    if (!sb) return demo.atualizar(id, valores);
+    return ok(await sb.from("oportunidades").update(valores).eq("id", id).select().single()) as Oportunidade;
+  },
+  async historico(id: number): Promise<Historico[]> {
+    if (!sb) return demo.historico.filter((h) => h.oportunidade_id === id);
+    return ok(await sb.from("historico").select("*").eq("oportunidade_id", id).order("em", { ascending: false })) as Historico[];
+  },
+
+  async fontes(): Promise<Fonte[]> {
+    if (!sb) return demo.fontes;
+    return ok(await sb.from("fontes").select("id,nome,url,tipo,financiador,ativo,observacao,ultima_verificacao,ultimo_status,links_novos_ultima,falhas_seguidas,criado_por").order("nome")) as Fonte[];
+  },
+  async salvarFonte(f: Partial<Fonte> & { id?: number }): Promise<void> {
+    if (!sb) return demo.salvarFonte(f);
+    const { id, ...resto } = f;
+    if (id) ok(await sb.from("fontes").update(resto).eq("id", id));
+    else ok(await sb.from("fontes").insert(resto));
+  },
+  async removerFonte(id: number): Promise<void> {
+    if (!sb) return demo.removerFonte(id);
+    ok(await sb.from("fontes").delete().eq("id", id));
+  },
+
+  async buscas(): Promise<Busca[]> {
+    if (!sb) return demo.buscas;
+    return ok(await sb.from("buscas").select("*").order("id")) as Busca[];
+  },
+  async salvarBusca(b: Partial<Busca> & { id?: number }): Promise<void> {
+    if (!sb) return demo.salvarBusca(b);
+    const { id, ...resto } = b;
+    if (id) ok(await sb.from("buscas").update(resto).eq("id", id));
+    else ok(await sb.from("buscas").insert(resto));
+  },
+  async removerBusca(id: number): Promise<void> {
+    if (!sb) return demo.removerBusca(id);
+    ok(await sb.from("buscas").delete().eq("id", id));
+  },
+
+  async perfil(): Promise<Perfil | null> {
+    if (!sb) return demo.perfil;
+    return ok(await sb.from("perfil").select("*").eq("id", 1).maybeSingle()) as Perfil | null;
+  },
+  async salvarPerfil(p: Partial<Perfil>, autor: string): Promise<void> {
+    if (!sb) return demo.salvarPerfil(p);
+    ok(await sb.from("perfil").update({ ...p, atualizado_em: new Date().toISOString(), atualizado_por: autor }).eq("id", 1));
+  },
+
+  async membros(): Promise<Membro[]> {
+    if (!sb) return demo.membros;
+    return ok(await sb.from("membros").select("email,nome,papel").order("email")) as Membro[];
+  },
+  async salvarMembro(m: Membro): Promise<void> {
+    if (!sb) return demo.salvarMembro(m);
+    ok(await sb.from("membros").upsert({ ...m, email: m.email.toLowerCase().trim() }));
+  },
+  async removerMembro(email: string): Promise<void> {
+    if (!sb) return demo.removerMembro(email);
+    ok(await sb.from("membros").delete().eq("email", email));
+  },
+
+  async execucoes(): Promise<Execucao[]> {
+    if (!sb) return demo.execucoes;
+    return ok(await sb.from("execucoes").select("*").order("iniciado_em", { ascending: false }).limit(30)) as Execucao[];
+  },
+};

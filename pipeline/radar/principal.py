@@ -1,0 +1,283 @@
+"""Execução diária: coleta → filtro → triagem → deduplicação → gravação → resumo."""
+from __future__ import annotations
+
+import argparse
+import logging
+import time
+from collections import defaultdict
+from datetime import date, datetime, timedelta, timezone
+
+import httpx
+
+from . import coleta, resumo
+from .config import Config
+from .db import Banco
+from .dedup import Indice
+from .triagem import ErroLLM, triar_lote
+from .util import BloqueadoPorRobots, baixar, dominio, hash_url, normalizar_titulo, texto_principal, url_canonica
+
+log = logging.getLogger("radar")
+
+PRIORIDADE = {"pagina": 0, "rss": 1, "agregador": 2, "busca": 3}
+
+
+def agora() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class Execucao:
+    """Junta o log da execução para gravar no banco e mostrar no painel."""
+
+    def __init__(self):
+        self.linhas: list[str] = []
+        self.estat: dict[str, int] = defaultdict(int)
+        self.erros = 0
+
+    def info(self, msg: str, *args) -> None:
+        texto = msg % args if args else msg
+        log.info(texto)
+        self.linhas.append(f"{datetime.now(timezone.utc):%H:%M:%S} {texto}")
+
+    def erro(self, msg: str, *args) -> None:
+        self.erros += 1
+        texto = msg % args if args else msg
+        log.error(texto)
+        self.linhas.append(f"{datetime.now(timezone.utc):%H:%M:%S} ERRO {texto}")
+
+
+def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = None) -> dict:
+    hoje = hoje or date.today()
+    ex = Execucao()
+    execucao_id = None
+    if not cfg.seco:
+        execucao_id = banco.inserir("execucoes", {"status": "rodando"})[0]["id"]
+
+    try:
+        # ------------------------------------------------------------------ carga
+        perfil_linhas = banco.selecionar("perfil", {"id": "eq.1"})
+        perfil = perfil_linhas[0] if perfil_linhas else {"texto": "Mobilidade urbana no Brasil.", "nota_minima_resumo": 4, "palavras_extras": []}
+        extras = perfil.get("palavras_extras") or []
+        fontes = banco.selecionar("fontes", {"ativo": "is.true", "order": "id"})
+        buscas = banco.selecionar("buscas", {"ativo": "is.true", "order": "id"})
+        desde = (hoje - timedelta(days=540)).isoformat()
+        existentes = banco.selecionar(
+            "oportunidades",
+            {"select": "id,url_canonica,titulo_normalizado,financiador,urls_alternativas,ocorrencias,prazo",
+             "descoberto_em": f"gte.{desde}"},
+            limite=20000,
+        )
+        vistos = {v["url_hash"] for v in banco.selecionar("vistos", {"select": "url_hash"}, limite=200000)}
+        indice = Indice.de(existentes)
+        ex.info("Carregado: %d fontes, %d buscas, %d oportunidades recentes, %d links já vistos",
+                len(fontes), len(buscas), len(existentes), len(vistos))
+
+        # ------------------------------------------------------------------ coleta
+        candidatos: list[coleta.Candidato] = []
+        ultimo_acesso: dict[str, float] = {}
+        for fonte in fontes:
+            fonte["_max_links"] = cfg.max_links_novos_por_fonte
+            dom = dominio(fonte["url"])
+            espera = 2.0 - (time.monotonic() - ultimo_acesso.get(dom, 0))
+            if espera > 0:
+                time.sleep(espera)  # gentileza com o mesmo site
+            func = coleta.coletar_rss if fonte["tipo"] == "rss" else coleta.coletar_pagina
+            res = func(cliente, fonte, extras)
+            ultimo_acesso[dom] = time.monotonic()
+            ex.estat["fontes"] += 1
+            if res.ok:
+                ex.estat["fontes_ok"] += 1
+            ex.info("Fonte %s: %s (%d candidatos)", fonte["nome"], res.status, len(res.candidatos))
+            candidatos += res.candidatos
+            if not cfg.seco:
+                banco.atualizar(
+                    "fontes", {"id": f"eq.{fonte['id']}"},
+                    {
+                        "snapshot_links": res.snapshot,
+                        "ultima_verificacao": agora(),
+                        "ultimo_status": res.status,
+                        "links_novos_ultima": res.novos,
+                        "falhas_seguidas": 0 if res.ok else int(fonte.get("falhas_seguidas") or 0) + 1,
+                    },
+                )
+
+        hoje_txt = hoje.isoformat()
+        for busca in buscas:
+            try:
+                achados = coleta.executar_busca(cliente, busca, cfg.gemini_key, cfg.modelo_busca, hoje_txt)
+                if busca["motor"] == "google_news":
+                    achados = [c for c in achados if coleta.passa_prefiltro(c.texto, "tema_ou_oportunidade", extras)]
+                elif busca["motor"] == "ddg":
+                    achados = [c for c in achados if coleta.passa_prefiltro(f"{c.titulo} {c.url}", "tema", extras)]
+                ex.estat["buscas"] += 1
+                ex.info("Busca [%s] %s: %d resultados", busca["motor"], busca["consulta"], len(achados))
+                candidatos += achados
+                if busca["motor"] == "gemini":
+                    time.sleep(cfg.pausa_llm_s)
+            except Exception as e:  # noqa: BLE001
+                ex.erro("Busca [%s] %s falhou: %s", busca["motor"], busca["consulta"], str(e)[:200])
+
+        # ------------------------------------------------------------------ filtro
+        unicos: dict[str, coleta.Candidato] = {}
+        for c in sorted(candidatos, key=lambda c: PRIORIDADE.get(c.origem, 9)):
+            chave = c.chave
+            if not chave or chave in unicos:
+                continue
+            if hash_url(c.url) in vistos:
+                ex.estat["ja_vistos"] += 1
+                continue
+            if chave in indice.por_url:
+                ex.estat["ja_cadastrados"] += 1
+                continue
+            unicos[chave] = c
+        fila = list(unicos.values())
+        ex.estat["candidatos"] = len(fila)
+        if len(fila) > cfg.max_triagem:
+            ex.info("Fila com %d candidatos; avaliando os %d primeiros hoje (o resto entra amanhã)", len(fila), cfg.max_triagem)
+            fila = fila[: cfg.max_triagem]
+
+        # ------------------------------------------------------------------ texto
+        itens = []
+        for i, c in enumerate(fila):
+            item = {"id": str(i), "url": c.url, "titulo": c.titulo, "financiador": c.financiador, "texto": c.texto, "_c": c}
+            if not c.texto:
+                try:
+                    r = baixar(cliente, c.url)
+                    titulo, texto = texto_principal(r)
+                    item["url"] = str(r.url)
+                    item["titulo"] = titulo or c.titulo
+                    item["texto"] = texto
+                except BloqueadoPorRobots:
+                    item["texto"] = ""
+                    ex.estat["bloqueados_robots"] += 1
+                except Exception:  # noqa: BLE001
+                    item["texto"] = ""
+                    ex.estat["falhas_download"] += 1
+            if not item["texto"] and not item["titulo"]:
+                continue
+            if not item["texto"]:
+                item["texto"] = f"(não foi possível abrir a página; avalie só pelo título) {item['titulo']}"
+            itens.append(item)
+
+        # ------------------------------------------------------------------ triagem
+        novas: list[dict] = []
+        novos_vistos: list[dict] = []
+        for inicio in range(0, len(itens), cfg.lote_triagem):
+            lote = itens[inicio: inicio + cfg.lote_triagem]
+            try:
+                resultado = triar_lote(cliente, cfg, perfil["texto"], lote, hoje_txt)
+            except ErroLLM as e:
+                ex.erro("Triagem falhou para um lote de %d (fica para amanhã): %s", len(lote), str(e)[:200])
+                continue
+            finally:
+                time.sleep(cfg.pausa_llm_s)
+            for item in lote:
+                c: coleta.Candidato = item["_c"]
+                ex.estat["triados"] += 1
+                r = resultado.get(item["id"])
+                if not r:
+                    continue  # o modelo pulou: tenta de novo amanhã
+                url_final = item["url"]
+                canon = url_canonica(url_final)
+                if r["tipo"] == "nenhum" or r["nota"] < cfg.nota_minima_salvar:
+                    novos_vistos.append({"url_hash": hash_url(c.url), "url": c.url, "resultado": f"descartado ({r['tipo']}, nota {r['nota']})"})
+                    ex.estat["descartados"] += 1
+                    continue
+                titulo = r["titulo"] or item["titulo"] or url_final
+                financiador = r["financiador"] or c.financiador
+                existente = indice.procurar(canon, titulo, financiador)
+                if existente:
+                    ex.estat["duplicadas"] += 1
+                    alts = list(dict.fromkeys((existente.get("urls_alternativas") or []) + [canon]))
+                    alts = [a for a in alts if a != existente["url_canonica"]][:30]
+                    mudancas = {"ocorrencias": int(existente.get("ocorrencias") or 1) + 1, "urls_alternativas": alts}
+                    if not existente.get("prazo") and r["prazo"]:
+                        mudancas["prazo"] = r["prazo"]
+                    existente.update(mudancas)
+                    for a in alts:
+                        indice.por_url.setdefault(a, existente)
+                    if not cfg.seco and existente.get("id"):
+                        banco.atualizar("oportunidades", {"id": f"eq.{existente['id']}"}, mudancas)
+                    novos_vistos.append({"url_hash": hash_url(c.url), "url": c.url, "resultado": "duplicado"})
+                    continue
+                nova = {
+                    "tipo": r["tipo"],
+                    "titulo": titulo,
+                    "titulo_normalizado": normalizar_titulo(titulo),
+                    "financiador": financiador,
+                    "url": url_final,
+                    "url_canonica": canon,
+                    "resumo": r["resumo"],
+                    "elegiveis": r["elegiveis"],
+                    "abrangencia": r["abrangencia"],
+                    "valor_min": r["valor_min"],
+                    "valor_max": r["valor_max"],
+                    "moeda": r["moeda"],
+                    "prazo": r["prazo"],
+                    "temas": r["temas"],
+                    "nota": r["nota"],
+                    "justificativa": r["justificativa"],
+                    "idioma": r["idioma"],
+                    "origem": c.origem,
+                    "fonte_id": c.fonte_id,
+                    "consulta": c.consulta,
+                }
+                if not cfg.seco:
+                    gravada = banco.inserir("oportunidades", nova)[0]
+                    nova["id"] = gravada["id"]
+                indice.adicionar({**nova, "ocorrencias": 1, "urls_alternativas": []})
+                novas.append(nova)
+                novos_vistos.append({"url_hash": hash_url(c.url), "url": c.url, "resultado": "oportunidade"})
+                ex.estat["novas"] += 1
+
+        if not cfg.seco:
+            for i in range(0, len(novos_vistos), 500):
+                banco.upsert("vistos", novos_vistos[i: i + 500], "url_hash")
+
+        # ------------------------------------------------------------------ arrumação
+        if not cfg.seco:
+            limite = (hoje - timedelta(days=30)).isoformat()
+            banco.atualizar("oportunidades", {"status": "eq.novo", "prazo": f"lt.{limite}"}, {"status": "arquivado"})
+
+        # ------------------------------------------------------------------ resumo
+        destaque = [o for o in novas if o["nota"] >= int(perfil.get("nota_minima_resumo") or 4)]
+        texto_md = resumo.markdown(destaque, ex.estat)
+        resumo.escrever_resumo_actions(texto_md)
+        if destaque and not cfg.seco:
+            if resumo.enviar_email(cfg, destaque):
+                ex.info("Resumo enviado para %s", ", ".join(cfg.resumo_para))
+        ex.info("Fim: %s", dict(ex.estat))
+        status = "ok" if ex.erros == 0 else "parcial"
+    except Exception as e:  # noqa: BLE001
+        ex.erro("Execução interrompida: %s: %s", type(e).__name__, e)
+        status = "erro"
+        novas = []
+
+    if execucao_id is not None:
+        try:
+            banco.atualizar(
+                "execucoes", {"id": f"eq.{execucao_id}"},
+                {"terminado_em": agora(), "status": status, "estatisticas": dict(ex.estat), "log": "\n".join(ex.linhas)[-60000:]},
+            )
+        except Exception as e:  # noqa: BLE001
+            log.error("Não consegui gravar o fim da execução: %s", e)
+    return {"status": status, "estatisticas": dict(ex.estat), "novas": novas}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Radar de editais de mobilidade: execução diária")
+    ap.add_argument("--seco", action="store_true", help="não grava nada no banco (teste)")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    cfg = Config()
+    if args.seco:
+        cfg.seco = True
+    faltando = cfg.validar()
+    if faltando:
+        log.error("Faltam variáveis de ambiente: %s", ", ".join(faltando))
+        return 2
+    banco = Banco(cfg.supabase_url, cfg.supabase_key)
+    from .util import cliente_http
+
+    with cliente_http() as cliente:
+        res = rodar(cfg, banco, cliente)
+    return 1 if res["status"] == "erro" else 0
