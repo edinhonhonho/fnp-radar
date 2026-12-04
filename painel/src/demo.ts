@@ -1,3 +1,4 @@
+import { REGUA_ATUALIDADE_PADRAO } from "./regua";
 // Dados FICTÍCIOS para o modo demonstração (quando o painel abre sem Supabase configurado).
 import type { Busca, Categoria, Escopo, Execucao, Fonte, Historico, Membro, Noticia, Oportunidade, Perfil, Status, Tipo } from "./tipos";
 
@@ -140,7 +141,7 @@ noticias.forEach((n, i) => { n.motivo = MOTIVOS[i] ?? null; });
 
 const perfil: Perfil = {
   id: 1, texto: "Equipe de mobilidade urbana que trabalha com prefeituras brasileiras. (Texto de demonstração.)",
-  nota_minima_resumo: 4, palavras_extras: [], texto_atualidade: "Somos a equipe de mobilidade da Frente Nacional de Prefeitas e Prefeitos (FNP). Acompanhamos políticas de mobilidade urbana e segurança viária no Brasil com olhar para os municípios: o que muda para as prefeituras, o que elas estão fazendo e o que pode virar regra ou dinheiro para elas.\n\nO que entra (relevante):\n- Transporte público, trânsito e segurança viária.\n- Mobilidade a pé e de bicicleta, eletromobilidade, logística urbana.\n- Políticas urbanas ligadas a deslocamento.\n\nO que fica de fora (não relevante):\n- Acidente isolado contado como notícia policial, sem dado agregado, política pública ou debate.\n- Mercado de carros, corridas e aviação.\n- Chamadas de financiamento com inscrição aberta (essas vão para a seção Oportunidades).\n- Conteúdo publicitário.\n- Notícias de fora do Brasil sem lição clara para cidades brasileiras.\n\nNota de 0 a 5 (prioridade de leitura):\n5 = ler hoje: muda regra, prazo ou dinheiro para municípios em todo o país (lei aprovada, resolução do Contran, programa federal com recursos, decisão judicial com efeito nacional, projeto de lei avançando com impacto direto).\n4 = ler esta semana: política relevante em capital ou grande cidade que serve de referência, dado nacional novo, projeto de lei com efeito para municípios ainda no começo, debate federal que pode virar regra.\n3 = vale conhecer: ação municipal ou estadual concreta, com resultado ou decisão.\n2 = só se o assunto interessar: obra ou anúncio local pequeno, notícia repetida sem fato novo.\n0-1 = periférico.\nPese mais o que afeta muitos municípios, o que tem prazo e o que traz número ou decisão. Pese menos anúncio sem data.\n\nPor que ler: diga em uma frase o que a equipe ganha lendo (ex.: \"Muda o limite de velocidade padrão que as prefeituras sinalizam\").", atualizado_em: iso(dia(-2)), atualizado_por: "edinho@fnp.org.br",
+  nota_minima_resumo: 4, palavras_extras: [], texto_atualidade: REGUA_ATUALIDADE_PADRAO, atualizado_em: iso(dia(-2)), atualizado_por: "edinho@fnp.org.br",
 };
 
 const membros: Membro[] = [

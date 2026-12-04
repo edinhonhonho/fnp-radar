@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { Arquivo } from "./Arquivo";
 import { quandoFoi } from "./formato";
+import { REGUA_ATUALIDADE_PADRAO } from "./regua";
 import { Fontes, type AbaFontes } from "./Fontes";
 import type { Oportunidade } from "./tipos";
 
@@ -118,6 +119,7 @@ function ReguaAtualidade({ podeEditar, eu, aoErro, aoAviso }: ReguaProps) {
   const [salvo, setSalvo] = useState("");
   const [mudanca, setMudanca] = useState<{ em: string; por: string | null } | null>(null);
   const [semColuna, setSemColuna] = useState(false);
+  const [padrao, setPadrao] = useState(false);
 
   useEffect(() => {
     api
@@ -127,8 +129,10 @@ function ReguaAtualidade({ podeEditar, eu, aoErro, aoAviso }: ReguaProps) {
           setSemColuna(true);
           return;
         }
-        setTexto(p.texto_atualidade ?? "");
-        setSalvo(p.texto_atualidade ?? "");
+        const atual = (p.texto_atualidade ?? "").trim() ? (p.texto_atualidade as string) : REGUA_ATUALIDADE_PADRAO;
+        setPadrao(!(p.texto_atualidade ?? "").trim());
+        setTexto(atual);
+        setSalvo((p.texto_atualidade ?? "").trim() ? atual : "");
         setMudanca({ em: p.atualizado_em, por: p.atualizado_por });
       })
       .catch((e) => aoErro((e as Error).message));
@@ -141,6 +145,7 @@ function ReguaAtualidade({ podeEditar, eu, aoErro, aoAviso }: ReguaProps) {
     try {
       await api.salvarPerfil({ texto_atualidade: texto }, eu);
       setSalvo(texto);
+      setPadrao(false);
       setMudanca({ em: new Date().toISOString(), por: eu });
       aoAviso("Régua da Atualidade salva. Vale a partir da próxima rodada do robô.");
     } catch (e) {
@@ -161,6 +166,7 @@ function ReguaAtualidade({ podeEditar, eu, aoErro, aoAviso }: ReguaProps) {
   if (texto === null) return <p className="sutil">Carregando…</p>;
   return (
     <div className="regua">
+      {padrao && <p className="sutil">Este é o texto padrão, que o robô já usa. Edite e salve para valer a versão da equipe.</p>}
       <textarea rows={22} readOnly={!podeEditar} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Régua da Atualidade" />
       <div className="acoes">
         {podeEditar && (
