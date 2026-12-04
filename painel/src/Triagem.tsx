@@ -76,6 +76,13 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
   const lista = useRef<HTMLOListElement>(null);
   const [mostrarDetalheMovel, setMostrarDetalheMovel] = useState(false);
   const [maisFiltros, setMaisFiltros] = useState(false);
+  const [guia, setGuia] = useState(() => {
+    try { return localStorage.getItem("radar:guia-tipos") !== "fechado"; } catch { return true; }
+  });
+  const mostrarGuia = (v: boolean) => {
+    setGuia(v);
+    try { localStorage.setItem("radar:guia-tipos", v ? "aberto" : "fechado"); } catch { /* sem armazenamento */ }
+  };
 
   const filtradas = useMemo(() => {
     const q = semAcento(filtros.texto.trim());
@@ -166,6 +173,27 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
   return (
     <div className="triagem">
       <div className="triagem-lista">
+        {guia && (
+          <section className="guia-tipos" aria-label="O que são editais, prêmios e sinais">
+            <dl>
+              <div>
+                <dt className="tipo-edital">Edital</dt>
+                <dd>Chamada aberta para enviar um projeto e receber recursos. Tem regras de quem pode concorrer e prazo de inscrição.</dd>
+              </div>
+              <div>
+                <dt className="tipo-premio">Prêmio</dt>
+                <dd>Reconhece uma iniciativa que já existe ou já deu resultado. A inscrição também tem prazo e costuma render dinheiro ou visibilidade.</dd>
+              </div>
+              <div>
+                <dt className="tipo-sinal">Sinal</dt>
+                <dd>Notícia sobre um financiador que ainda não é uma chamada: um programa novo, um anúncio, uma parceria. Não tem inscrição; vale acompanhar porque pode virar edital.</dd>
+              </div>
+            </dl>
+            <div className="guia-tipos-pe">
+              <button onClick={() => mostrarGuia(false)}>Entendi, esconder</button>
+            </div>
+          </section>
+        )}
         <div className="filtros">
           <input
             id="busca-triagem"
@@ -188,6 +216,9 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
                 </button>
               ))}
             </div>
+            {!guia && (
+              <button className="guia-abrir" onClick={() => mostrarGuia(true)}>O que é cada tipo?</button>
+            )}
             <button className="mais-filtros" aria-expanded={maisFiltros} onClick={() => setMaisFiltros(!maisFiltros)}>
               Mais filtros{extras > 0 && <span>{extras}</span>}
             </button>

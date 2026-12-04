@@ -328,13 +328,13 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
 .decisao-cabeca { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .decisao-cabeca h3 { font-size: var(--t-14); font-weight: 800; margin: 0; }
 .decisao-estado { font-size: var(--t-12); font-weight: 700; color: var(--texto-3); }
-.etapas-linha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.etapas { list-style: none; margin: 0; padding: 0; display: flex; flex: 1; min-width: 300px; }
-.etapas li { flex: 1; display: flex; }
+.etapas-linha { display: grid; gap: 6px; justify-items: start; }
+.etapas { list-style: none; margin: 0; padding: 0; display: flex; width: 100%; }
+.etapas li { flex: 1 1 0; min-width: 0; display: flex; }
 .etapa {
   flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 10px;
   border: 1px solid var(--linha-forte); border-right-width: 0; background: var(--painel); color: var(--texto-2);
-  font-size: var(--t-14); font-weight: 700; white-space: nowrap;
+  font-size: var(--t-14); font-weight: 700; line-height: 1.2; text-align: center; min-width: 0;
 }
 .etapas li:first-child .etapa { border-radius: 99px 0 0 99px; }
 .etapas li:last-child .etapa { border-radius: 0 99px 99px 0; border-right-width: 1px; }
@@ -346,7 +346,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
 .etapa.atual .etapa-marca { background: var(--amarelo); color: var(--marinho); }
 .etapas.apagadas { opacity: .4; }
 .etapa:disabled { cursor: not-allowed; }
-.descartar { border: 0; background: none; padding: 8px 4px; font-size: var(--t-14); font-weight: 700; color: var(--texto-3); text-decoration: underline; text-underline-offset: 3px; }
+.descartar { border: 0; background: none; padding: 6px 2px; font-size: var(--t-14); font-weight: 700; color: var(--texto-3); text-decoration: underline; text-underline-offset: 3px; }
 .descartar:hover:not(:disabled) { color: var(--alerta); }
 .descartar.marcado { color: var(--alerta); }
 .escolhas { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -699,3 +699,15 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .feixe { display: none; }
 }
+
+/* explicação dos tipos na triagem */
+.guia-tipos { margin: 14px 16px 0; padding: 14px 16px; border-radius: var(--raio-g); background: var(--fundo); border: 1px solid var(--linha); font-size: var(--t-14); color: var(--texto-2); }
+.guia-tipos dl { display: grid; gap: 8px; margin: 0; }
+.guia-tipos dl > div { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: baseline; }
+.guia-tipos dt { font-weight: 800; }
+.guia-tipos dt.tipo-edital { color: var(--azul); }
+.guia-tipos dt.tipo-premio { color: var(--premio); }
+.guia-tipos dt.tipo-sinal { color: var(--verde); }
+.guia-tipos dd { margin: 0; line-height: 1.45; }
+.guia-tipos-pe { display: flex; justify-content: flex-end; margin-top: 8px; }
+.guia-tipos-pe button, .guia-abrir { border: 0; background: none; padding: 4px 2px; font-size: var(--t-12); font-weight: 700; color: var(--azul); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
