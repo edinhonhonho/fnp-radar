@@ -6,7 +6,7 @@ const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const chave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const MODO_DEMO = !url || !chave;
-export const sb: SupabaseClient | null = MODO_DEMO ? null : createClient(url!, chave!);
+export const sb: SupabaseClient | null = MODO_DEMO ? null : createClient(url!, chave!, { auth: { flowType: "pkce" } });
 
 function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw new Error(traduzirErro(r.error.message));
@@ -85,16 +85,13 @@ export const api = {
 
   async membros(): Promise<Membro[]> {
     if (!sb) return demo.membros;
-    return ok(await sb.from("membros").select("email,nome,papel").order("email")) as Membro[];
+    return ok(await sb.from("membros").select("email,nome,papel,ativo").order("email")) as Membro[];
   },
-  async salvarMembro(m: Membro): Promise<void> {
-    if (!sb) return demo.salvarMembro(m);
-    ok(await sb.from("membros").upsert({ ...m, email: m.email.toLowerCase().trim() }));
+  async atualizarMembro(email: string, valores: Partial<Membro>): Promise<void> {
+    if (!sb) return demo.atualizarMembro(email, valores);
+    ok(await sb.from("membros").update(valores).eq("email", email));
   },
-  async removerMembro(email: string): Promise<void> {
-    if (!sb) return demo.removerMembro(email);
-    ok(await sb.from("membros").delete().eq("email", email));
-  },
+
 
   async execucoes(): Promise<Execucao[]> {
     if (!sb) return demo.execucoes;

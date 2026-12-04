@@ -65,6 +65,7 @@ export interface Membro {
   email: string;
   nome: string | null;
   papel: "admin" | "membro";
+  ativo?: boolean;
 }
 
 export interface Execucao {

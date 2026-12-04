@@ -27,8 +27,12 @@ GitHub Actions (todo dia, 7h17)        Supabase (banco + login)        Vercel (p
 
 1. Em [supabase.com](https://supabase.com), crie um projeto novo no plano Free (o plano grátis permite 2 projetos ativos).
 2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/schema.sql` e rode.
-3. Abra `supabase/seed.sql`, troque o e-mail do primeiro admin se quiser e rode.
-4. Em **Authentication → Sign In / Providers → Email**, desligue **Confirm email**. É seguro: criar uma conta não dá acesso a nada, porque só entra quem está na tabela `membros`. Sem isso, o envio de e-mail gratuito do Supabase pode não entregar a confirmação.
+3. Rode também `supabase/seed.sql` e depois `supabase/login-google.sql`, cada um numa query nova.
+4. Login só com Google e só para contas @fnp.org.br:
+   - no Google Cloud, crie um cliente OAuth do tipo **Aplicativo da Web** com o URI de redirecionamento `https://<seu-projeto>.supabase.co/auth/v1/callback`;
+   - no Supabase, em **Authentication → Sign In / Providers**, ligue **Google** com o Client ID e o Client Secret, e desligue **Email**;
+   - em **Authentication → URL Configuration**, ponha o endereço do painel em **Site URL**;
+   - em **Authentication → Hooks**, ative **Before User Created** com a função `hook_somente_dominio`, que recusa contas de fora do domínio.
 5. Em **Project Settings → API**, anote:
    - a **Project URL**;
    - a chave **anon / publishable**, que vai para o painel;
@@ -63,7 +67,7 @@ A primeira execução cria a "linha de base" de cada página. A partir da segund
 
 ### 5. Equipe
 
-Cada pessoa é incluída por um admin na aba **Equipe** do painel e depois cria a própria senha em **Primeira vez? Criar acesso**, com o mesmo e-mail.
+Quem tem conta Google @fnp.org.br entra sozinho na equipe no primeiro acesso, e a primeira pessoa vira admin. A lista fica no menu da conta, que abre ao passar o mouse na foto, no canto superior direito. Ali um admin bloqueia ou libera pessoas e dá o papel de admin.
 
 ## Uso no dia a dia
 

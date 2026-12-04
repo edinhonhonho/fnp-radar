@@ -1,10 +1,8 @@
 -- Radar de Editais de Mobilidade — dados iniciais
 -- Rode depois do schema.sql. Pode rodar de novo: não duplica nada.
 
--- 1) Primeiro admin. Troque/adicione os e-mails da equipe aqui ou depois pelo painel (aba Equipe).
-insert into public.membros (email, nome, papel) values
-  ('edsonvargas125@gmail.com', 'Edinho', 'admin')
-on conflict (email) do nothing;
+-- 1) Equipe: não precisa cadastrar ninguém. Com o login-google.sql, quem entra com conta Google
+--    @fnp.org.br entra na equipe sozinho, e a primeira pessoa vira admin.
 
 -- 2) Perfil usado pelo modelo para dar nota de aderência (editável no painel, aba Ajustes)
 insert into public.perfil (id, texto, nota_minima_resumo, palavras_extras) values (1,

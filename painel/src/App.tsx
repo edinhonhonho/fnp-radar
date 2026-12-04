@@ -3,7 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { api, MODO_DEMO, sb } from "./api";
 import { Arquivo } from "./Arquivo";
 import { Detalhe } from "./Detalhe";
-import { Equipe } from "./Equipe";
+import { Conta } from "./Conta";
 import { Fontes } from "./Fontes";
 import { dataCurta, diasAte, quandoFoi, textoValor } from "./formato";
 import { Varredura } from "./Varredura";
@@ -13,14 +13,13 @@ import { Sinais } from "./Sinais";
 import { FILTROS_PADRAO, Triagem, type FiltrosTriagem } from "./Triagem";
 import { ROTULO_STATUS, ROTULO_TIPO, type Execucao, type Membro, type Oportunidade, type Status } from "./tipos";
 
-type Tela = "radar" | "triagem" | "sinais" | "fontes" | "arquivo" | "equipe";
+type Tela = "radar" | "triagem" | "sinais" | "fontes" | "arquivo";
 const TELAS: Array<{ id: Tela; rotulo: string; tecla: string }> = [
   { id: "radar", rotulo: "Radar", tecla: "r" },
   { id: "triagem", rotulo: "Triagem", tecla: "t" },
   { id: "sinais", rotulo: "Sinais", tecla: "s" },
   { id: "fontes", rotulo: "Fontes", tecla: "f" },
   { id: "arquivo", rotulo: "Arquivo", tecla: "a" },
-  { id: "equipe", rotulo: "Equipe", tecla: "e" },
 ];
 
 function telaDoEndereco(): Tela {
@@ -52,11 +51,12 @@ export default function App() {
 
   if (carregandoSessao) return <div className="carregando" aria-busy>Abrindo o radar…</div>;
   if (!MODO_DEMO && !sessao) return <Login />;
-  const eu = MODO_DEMO ? "edinho@exemplo.org" : (sessao!.user.email ?? "").toLowerCase();
-  return <Painel eu={eu} />;
+  const eu = MODO_DEMO ? "edinho@fnp.org.br" : (sessao!.user.email ?? "").toLowerCase();
+  const meta = sessao?.user.user_metadata ?? {};
+  return <Painel eu={eu} nome={MODO_DEMO ? "Edinho" : meta.full_name ?? meta.name ?? null} foto={meta.avatar_url ?? meta.picture ?? null} />;
 }
 
-function Painel({ eu }: { eu: string }) {
+function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: string | null }) {
   const [tela, setTela] = useState<Tela>(telaDoEndereco);
   const [itens, setItens] = useState<Oportunidade[]>([]);
   const [membros, setMembros] = useState<Membro[]>([]);
@@ -194,8 +194,11 @@ function Painel({ eu }: { eu: string }) {
           <button className="atalho-paleta" onClick={() => setPaleta(true)}>
             <span>Procurar</span> <kbd>Ctrl K</kbd>
           </button>
-          <span className="avatar pequeno" title={eu} aria-label={eu}>{eu.slice(0, 1).toUpperCase()}</span>
-          {!MODO_DEMO && <button className="botao-texto" onClick={() => sb?.auth.signOut()}>Sair</button>}
+          <Conta
+            eu={eu} nome={nome} foto={foto} membros={membros}
+            aoMudar={carregarMembros} aoErro={erro}
+            aoSair={() => (sb ? sb.auth.signOut() : aviso("No modo demonstração não há sessão para encerrar."))}
+          />
         </div>
       </header>
 
@@ -225,7 +228,6 @@ function Painel({ eu }: { eu: string }) {
             {tela === "sinais" && <Sinais itens={itens} aoAbrir={abrir} />}
             {tela === "fontes" && <Fontes eu={eu} aoErro={erro} aoAviso={aviso} />}
             {tela === "arquivo" && <Arquivo itens={itens} aoErro={erro} />}
-            {tela === "equipe" && <Equipe membros={membros} eu={eu} aoMudar={carregarMembros} aoErro={erro} aoAviso={aviso} />}
           </>
         )}
       </main>
