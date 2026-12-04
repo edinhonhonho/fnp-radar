@@ -57,6 +57,12 @@ const fontes: Fonte[] = [
   { id: 5, nome: "Instituto Passo a Passo", url: "https://exemplo.org/instituto", tipo: "pagina", financiador: "Instituto Passo a Passo", ativo: false, observacao: "Pausada: site em reforma.", ultima_verificacao: iso(dia(-9)), ultimo_status: "erro HTTP 503", links_novos_ultima: 0, falhas_seguidas: 2, criado_por: "seed" },
 ];
 
+fontes.push(
+  { id: 6, nome: "Agência Senado", url: "https://www12.senado.leg.br/noticias/rss", tipo: "rss", secao: "atualidade", financiador: null, ativo: true, observacao: null, ultima_verificacao: iso(dia(0)), ultimo_status: "ok: 20 itens, 2 sobre mobilidade", links_novos_ultima: 2, falhas_seguidas: 0, criado_por: "seed" },
+  { id: 7, nome: "Jornal de transporte (exemplo)", url: "https://exemplo.org/feed/", tipo: "rss", secao: "atualidade", financiador: null, ativo: true, observacao: null, ultima_verificacao: iso(dia(0)), ultimo_status: "ok: 30 itens, 9 sobre mobilidade", links_novos_ultima: 9, falhas_seguidas: 0, criado_por: "seed" },
+  { id: 8, nome: "Ministério (exemplo) — Notícias", url: "https://exemplo.gov.br/noticias", tipo: "pagina", secao: "atualidade", financiador: null, ativo: true, observacao: null, ultima_verificacao: iso(dia(0)), ultimo_status: "ok: 64 links, 3 novos", links_novos_ultima: 1, falhas_seguidas: 0, criado_por: "seed" },
+);
+
 const buscas: Busca[] = [
   { id: 1, consulta: "edital aberto mobilidade urbana para municípios brasileiros", motor: "gemini", idioma: "pt", ativo: true, criado_por: "seed" },
   { id: 2, consulta: "call for proposals urban mobility cities Latin America", motor: "gemini", idioma: "en", ativo: true, criado_por: "seed" },

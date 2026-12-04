@@ -17,9 +17,9 @@ const GRADE: Array<[string, number, number]> = [
   ["AC", 0, 2], ["RO", 1, 2], ["MT", 2, 2], ["TO", 3, 2], ["PI", 4, 2], ["PE", 5, 2], ["PB", 6, 2],
   ["MS", 2, 3], ["GO", 3, 3], ["DF", 4, 3], ["BA", 5, 3], ["AL", 6, 3],
   ["SP", 3, 4], ["MG", 4, 4], ["ES", 5, 4], ["SE", 6, 4],
-  ["PR", 2, 5], ["RJ", 4, 5],
-  ["SC", 2, 6],
-  ["RS", 2, 7],
+  ["PR", 3, 5], ["RJ", 4, 5],
+  ["SC", 3, 6],
+  ["RS", 3, 7],
 ];
 
 const ESFERAS: Escopo[] = ["federal", "estadual", "municipal", "internacional"];
@@ -215,7 +215,8 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
                     disabled={!n && f.uf !== uf}
                     onClick={() => mudar({ uf: f.uf === uf ? "" : uf, municipio: "" })}
                   >
-                    {uf}
+                    <span className="mapa-sigla">{uf}</span>
+                    {n > 0 && <span className="mapa-num">{n}</span>}
                   </button>
                 );
               })}

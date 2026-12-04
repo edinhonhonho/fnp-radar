@@ -11,6 +11,10 @@ alter table public.buscas add constraint buscas_consulta_motor_secao_key unique 
 alter table public.buscas drop constraint if exists buscas_motor_check;
 alter table public.buscas add constraint buscas_motor_check check (motor in ('gemini', 'google_news', 'ddg', 'camara'));
 
+alter table public.fontes add column if not exists secao text not null default 'oportunidades';
+alter table public.fontes drop constraint if exists fontes_secao_check;
+alter table public.fontes add constraint fontes_secao_check check (secao in ('oportunidades', 'atualidade'));
+
 -- Notícias
 create table if not exists public.noticias (
   id                  bigint generated always as identity primary key,
@@ -83,3 +87,13 @@ insert into public.buscas (consulta, motor, idioma, secao, criado_por) values
   ('transporte público', 'camara', 'pt', 'atualidade', 'seed'),
   ('transporte coletivo', 'camara', 'pt', 'atualidade', 'seed')
 on conflict (consulta, motor, secao) do nothing;
+
+-- Sites de notícias monitorados pela Atualidade (editáveis em Configurações > Atualidade > Sites monitorados).
+-- Os que dizem "não verificado" foram cadastrados sem teste: confira a situação depois da primeira rodada.
+insert into public.fontes (nome, url, tipo, secao, observacao, criado_por) values
+  ('Agência Senado', 'https://www12.senado.leg.br/noticias/rss', 'rss', 'atualidade', 'Feed geral do Senado; o robô fica só com o que fala de trânsito e transporte.', 'seed'),
+  ('Agência Câmara de Notícias', 'https://www.camara.leg.br/noticias/rss/ultimas-noticias', 'rss', 'atualidade', 'Endereço não verificado.', 'seed'),
+  ('Diário do Transporte', 'https://diariodotransporte.com.br/feed/', 'rss', 'atualidade', 'Endereço não verificado.', 'seed'),
+  ('Ministério das Cidades — Notícias', 'https://www.gov.br/cidades/pt-br/assuntos/noticias-1', 'pagina', 'atualidade', 'Endereço não verificado.', 'seed'),
+  ('Ministério dos Transportes — Notícias', 'https://www.gov.br/transportes/pt-br/assuntos/noticias', 'pagina', 'atualidade', 'Endereço não verificado. Inclui Senatran.', 'seed')
+on conflict (url) do nothing;

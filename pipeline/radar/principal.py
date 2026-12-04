@@ -57,10 +57,12 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
         perfil_linhas = banco.selecionar("perfil", {"id": "eq.1"})
         perfil = perfil_linhas[0] if perfil_linhas else {"texto": "Mobilidade urbana no Brasil.", "nota_minima_resumo": 4, "palavras_extras": []}
         extras = perfil.get("palavras_extras") or []
-        fontes = banco.selecionar("fontes", {"ativo": "is.true", "order": "id"})
+        todas_fontes = banco.selecionar("fontes", {"ativo": "is.true", "order": "id"})
+        fontes = [f for f in todas_fontes if f.get("secao", "oportunidades") == "oportunidades"]
+        fontes_atualidade = [f for f in todas_fontes if f.get("secao") == "atualidade"]
         todas_buscas = banco.selecionar("buscas", {"ativo": "is.true", "order": "id"})
         # Sem a coluna "secao" (supabase/atualidade.sql ainda não rodou), tudo é de oportunidades.
-        tem_atualidade = any("secao" in b for b in todas_buscas) or not todas_buscas
+        tem_atualidade = any("secao" in b for b in todas_buscas) or any("secao" in f for f in todas_fontes)
         buscas = [b for b in todas_buscas if b.get("secao", "oportunidades") == "oportunidades" and b["motor"] != "camara"]
         buscas_atualidade = [b for b in todas_buscas if b.get("secao") == "atualidade"]
         desde = (hoje - timedelta(days=540)).isoformat()
@@ -263,7 +265,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
             ex.info("Atualidade desligada: rode supabase/atualidade.sql no Supabase para ligar")
         else:
             try:
-                atualidade.rodar(cfg, banco, cliente, buscas_atualidade, ex, hoje)
+                atualidade.rodar(cfg, banco, cliente, buscas_atualidade, ex, hoje, fontes_atualidade)
             except Exception as e:  # noqa: BLE001
                 ex.erro("Atualidade interrompida: %s: %s", type(e).__name__, str(e)[:300])
 

@@ -126,7 +126,8 @@ class ResultadoFonte:
     novos: int = 0
 
 
-def coletar_pagina(cliente: httpx.Client, fonte: dict, extras: list[str]) -> ResultadoFonte:
+def coletar_pagina(cliente: httpx.Client, fonte: dict, extras: list[str], filtro=None) -> ResultadoFonte:
+    """`filtro(texto) -> bool` troca o pré-filtro de oportunidades; com ele, a 1ª visita só cria a linha de base."""
     anteriores = set(fonte.get("snapshot_links") or [])
     primeira_vez = not anteriores
     try:
@@ -157,7 +158,11 @@ def coletar_pagina(cliente: httpx.Client, fonte: dict, extras: list[str]) -> Res
 
     candidatos = []
     for url, texto in novos:
-        if passa_prefiltro(f"{texto} {url}", modo, extras):
+        if filtro is not None:
+            passa = not primeira_vez and filtro(texto)
+        else:
+            passa = passa_prefiltro(f"{texto} {url}", modo, extras)
+        if passa:
             candidatos.append(
                 Candidato(
                     url=url, titulo=texto, origem="agregador" if tipo == "agregador" else "pagina",

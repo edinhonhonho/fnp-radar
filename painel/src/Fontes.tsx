@@ -7,6 +7,7 @@ export type AbaFontes = "paginas" | "buscas" | "regua";
 
 interface Props {
   aba: AbaFontes;
+  secao?: Secao;
   podeEditar: boolean;
   eu: string;
   aoErro: (msg: string) => void;
@@ -26,13 +27,18 @@ function saude(f: Fonte): { classe: string; texto: string } {
 }
 
 const FONTE_VAZIA = { nome: "", url: "", tipo: "pagina" as Fonte["tipo"], financiador: "", observacao: "" };
+const FONTE_VAZIA_NOTICIAS = { ...FONTE_VAZIA, tipo: "rss" as Fonte["tipo"] };
 
-export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
-  const [fontes, setFontes] = useState<Fonte[]>([]);
-  const [buscas, setBuscas] = useState<Busca[]>([]);
+export function Fontes({ aba, secao = "oportunidades", podeEditar, eu, aoErro, aoAviso }: Props) {
+  const [todasFontes, setFontes] = useState<Fonte[]>([]);
+  const [todasBuscas, setBuscas] = useState<Busca[]>([]);
+  const fontes = todasFontes.filter((f) => (f.secao ?? "oportunidades") === secao);
+  const buscas = todasBuscas.filter((b) => (b.secao ?? "oportunidades") === secao);
+  const noticias = secao === "atualidade";
   const [perfil, setPerfil] = useState<Perfil | null>(null);
-  const [form, setForm] = useState<typeof FONTE_VAZIA & { id?: number }>(FONTE_VAZIA);
-  const [novaBusca, setNovaBusca] = useState({ consulta: "", motor: "gemini" as Busca["motor"], idioma: "pt" as Busca["idioma"], secao: "oportunidades" as Secao });
+  const vazia = secao === "atualidade" ? FONTE_VAZIA_NOTICIAS : FONTE_VAZIA;
+  const [form, setForm] = useState<typeof FONTE_VAZIA & { id?: number }>(vazia);
+  const [novaBusca, setNovaBusca] = useState({ consulta: "", motor: MOTORES_DA_SECAO[secao][0], idioma: "pt" as Busca["idioma"] });
   const [textoPerfil, setTextoPerfil] = useState("");
   const [extras, setExtras] = useState("");
   const [notaResumo, setNotaResumo] = useState(4);
@@ -70,10 +76,10 @@ export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
       await api.salvarFonte({
         id: form.id, nome: form.nome.trim() || dominio(url), url, tipo: form.tipo,
         financiador: form.financiador.trim() || null, observacao: form.observacao.trim() || null,
-        ...(form.id ? {} : { criado_por: eu }),
+        ...(form.id ? {} : { criado_por: eu, ...(noticias ? { secao } : {}) }),
       });
       aoAviso(form.id ? "Fonte atualizada." : "Fonte adicionada. Ela entra na próxima execução diária.");
-      setForm(FONTE_VAZIA);
+      setForm(vazia);
       carregar();
     } catch (err) {
       aoErro((err as Error).message);
@@ -104,7 +110,7 @@ export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
     e.preventDefault();
     if (!novaBusca.consulta.trim()) return;
     try {
-      await api.salvarBusca({ ...novaBusca, consulta: novaBusca.consulta.trim(), criado_por: eu });
+      await api.salvarBusca({ ...novaBusca, consulta: novaBusca.consulta.trim(), criado_por: eu, ...(noticias ? { secao } : {}) });
       setNovaBusca({ ...novaBusca, consulta: "" });
       aoAviso("Busca adicionada.");
       carregar();
@@ -142,22 +148,33 @@ export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
             <div className="grade-form">
               <label className="campo largo">
                 <span>Endereço da página ou do feed</span>
-                <input required value={form.url} placeholder="https://financiador.org/chamadas" onChange={(e) => setForm({ ...form, url: e.target.value })} />
+                <input required value={form.url} placeholder={noticias ? "https://jornal.com.br/feed/" : "https://financiador.org/chamadas"} onChange={(e) => setForm({ ...form, url: e.target.value })} />
               </label>
               <label className="campo">
                 <span>Nome</span>
-                <input value={form.nome} placeholder="Ex.: Fundação X — Chamadas" onChange={(e) => setForm({ ...form, nome: e.target.value })} />
+                <input value={form.nome} placeholder={noticias ? "Ex.: Agência Senado (vira o nome do veículo)" : "Ex.: Fundação X — Chamadas"} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
               </label>
+              {!noticias && (
               <label className="campo">
                 <span>Financiador</span>
                 <input value={form.financiador} placeholder="Opcional" onChange={(e) => setForm({ ...form, financiador: e.target.value })} />
               </label>
+              )}
               <label className="campo">
                 <span>Tipo</span>
                 <select value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value as Fonte["tipo"] })}>
-                  <option value="pagina">Página de um financiador</option>
-                  <option value="agregador">Agregador de editais</option>
-                  <option value="rss">Feed RSS (ou alerta do Google)</option>
+                  {noticias ? (
+                    <>
+                      <option value="rss">Feed RSS de notícias</option>
+                      <option value="pagina">Página de notícias</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="pagina">Página de um financiador</option>
+                      <option value="agregador">Agregador de editais</option>
+                      <option value="rss">Feed RSS (ou alerta do Google)</option>
+                    </>
+                  )}
                 </select>
               </label>
               <label className="campo largo">
@@ -167,10 +184,12 @@ export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
             </div>
             <div className="acoes">
               <button className="botao" type="submit">{form.id ? "Salvar fonte" : "Adicionar fonte"}</button>
-              {form.id && <button type="button" className="botao-texto" onClick={() => setForm(FONTE_VAZIA)}>Cancelar edição</button>}
+              {form.id && <button type="button" className="botao-texto" onClick={() => setForm(vazia)}>Cancelar edição</button>}
             </div>
             <p className="ajuda">
-              Dica: prefira a página de “chamadas”, “oportunidades” ou “notícias” do financiador. Para qualquer assunto, crie um Alerta do Google com entrega por “Feed RSS” e cole o link aqui como Feed RSS.
+              {noticias
+                ? "Dica: prefira o feed RSS do veículo (em sites WordPress, costuma ser o endereço do site seguido de /feed/). Em páginas de notícias, o robô compara os links de hoje com os de ontem e fica só com os títulos que falam de mobilidade e trânsito."
+                : "Dica: prefira a página de “chamadas”, “oportunidades” ou “notícias” do financiador. Para qualquer assunto, crie um Alerta do Google com entrega por “Feed RSS” e cole o link aqui como Feed RSS."}
             </p>
           </form>
           )}
@@ -225,16 +244,9 @@ export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
               <input value={novaBusca.consulta} placeholder="Ex.: chamada pública ônibus elétrico prefeituras" onChange={(e) => setNovaBusca({ ...novaBusca, consulta: e.target.value })} />
             </label>
             <label className="campo">
-              <span>Para qual seção</span>
-              <select value={novaBusca.secao} onChange={(e) => { const secao = e.target.value as Secao; setNovaBusca({ ...novaBusca, secao, motor: MOTORES_DA_SECAO[secao][0] }); }}>
-                <option value="oportunidades">Oportunidades e sinais</option>
-                <option value="atualidade">Atualidade</option>
-              </select>
-            </label>
-            <label className="campo">
               <span>Onde buscar</span>
               <select value={novaBusca.motor} onChange={(e) => setNovaBusca({ ...novaBusca, motor: e.target.value as Busca["motor"] })}>
-                {MOTORES_DA_SECAO[novaBusca.secao].map((k) => <option key={k} value={k}>{ROTULO_MOTOR[k]}</option>)}
+                {MOTORES_DA_SECAO[secao].map((k) => <option key={k} value={k}>{ROTULO_MOTOR[k]}</option>)}
               </select>
             </label>
             <label className="campo">
@@ -249,15 +261,18 @@ export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
           </form>
           )}
           <p className="ajuda">
-            Google (via Gemini) acha páginas de editais; Google Notícias é melhor para sinais e para a Atualidade. Na Câmara dos Deputados,
-            escreva uma palavra-chave: o robô traz os projetos apresentados na última semana. Em Google Notícias, <code>site:gov.br</code> limita a
-            busca a sites de governo.
+            {noticias ? (
+              <>
+                Google Notícias traz o que saiu na imprensa na última semana; <code>site:gov.br</code> limita a busca a sites de governo e
+                <code> OR </code> junta termos. Na Câmara dos Deputados, escreva uma palavra-chave: o robô traz os projetos de lei, PECs e medidas
+                provisórias apresentados na última semana.
+              </>
+            ) : (
+              "Google (via Gemini) acha páginas de editais; Google Notícias é melhor para sinais. A cota gratuita do Gemini cobre bem até umas 40 buscas por dia."
+            )}
           </p>
-          {(["oportunidades", "atualidade"] as Secao[]).map((sec) => (
-          <section key={sec} className="buscas-secao">
-          <h3>{sec === "oportunidades" ? "Para Oportunidades e Sinais" : "Para Atualidade"}</h3>
           <ul className="lista-buscas">
-            {buscas.filter((b) => (b.secao ?? "oportunidades") === sec).map((b) => (
+            {buscas.map((b) => (
               <li key={b.id} className={b.ativo ? "" : "inativa"}>
                 <span className="consulta">{b.consulta}</span>
                 <span className="motor">{ROTULO_MOTOR[b.motor]}, {{ pt: "português", en: "inglês", es: "espanhol" }[b.idioma]}</span>
@@ -272,8 +287,6 @@ export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
               </li>
             ))}
           </ul>
-          </section>
-          ))}
         </>
       )}
 

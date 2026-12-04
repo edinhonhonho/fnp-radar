@@ -290,3 +290,43 @@ def test_sem_migracao_atualidade_fica_desligada():
         r = rodar(config(), banco, cliente, hoje=date(2026, 12, 3))
     assert r["status"] == "ok"
     assert "Atualidade desligada" in banco.t["execucoes"][0]["log"]
+
+
+def test_atualidade_le_sites_monitorados():
+    feed = """<?xml version="1.0"?><rss><channel>
+    <item><title>CAE aprova passe livre estudantil no transporte coletivo</title><link>https://senado.leg.br/n/1</link>
+      <pubDate>Thu, 03 Dec 2026 15:00:00 GMT</pubDate><description>Projeto segue para o plenário</description></item>
+    <item><title>Comissão debate cursinhos populares</title><link>https://senado.leg.br/n/2</link><description>Educação</description></item>
+    </channel></rss>"""
+    banco = BancoFalso({
+        "perfil": [], "oportunidades": [], "vistos": [], "execucoes": [], "noticias": [], "buscas": [],
+        "fontes": [
+            {"id": 1, "nome": "Agência Senado", "url": "https://senado.leg.br/rss", "tipo": "rss", "secao": "atualidade", "snapshot_links": [], "ativo": True},
+            {"id": 2, "nome": "Fundo X", "url": "https://fundo.org/", "tipo": "pagina", "secao": "oportunidades", "snapshot_links": [], "ativo": True},
+        ],
+    })
+    prompts = []
+
+    def responder(req):
+        url = str(req.url)
+        if url == "https://senado.leg.br/rss":
+            return httpx.Response(200, text=feed, headers={"content-type": "application/rss+xml"})
+        if url.endswith("/chat/completions"):
+            prompt = json.loads(req.content)["messages"][0]["content"]
+            prompts.append(prompt)
+            if "FNP" not in prompt:
+                return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"itens": []})}}]})
+            ids = [b.split("\n", 1)[0].strip() for b in prompt.split("--- id: ")[1:]]
+            itens = [{"id": i, "relevante": True, "titulo": "Passe livre estudantil avança no Senado", "categoria": "norma",
+                      "escopo": "federal", "temas": ["transporte_coletivo"], "nota": 4, "resumo": "r"} for i in ids]
+            return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"itens": itens})}}]})
+        return httpx.Response(404)
+
+    with httpx.Client(transport=httpx.MockTransport(responder)) as cliente:
+        r = rodar(config(), banco, cliente, hoje=date(2026, 12, 4))
+    assert r["status"] == "ok", banco.t["execucoes"][0]["log"]
+    [n] = banco.t["noticias"]
+    assert n["veiculo"] == "Agência Senado" and n["origem"] == "fonte" and n["categoria"] == "norma"
+    assert not any("cursinhos" in p for p in prompts)  # o item fora do tema nem chega à IA
+    senado = next(f for f in banco.t["fontes"] if f["id"] == 1)
+    assert senado["ultimo_status"].startswith("ok") and "https://senado.leg.br/n/2" in senado["snapshot_links"]

@@ -33,6 +33,7 @@ export interface Fonte {
   nome: string;
   url: string;
   tipo: "pagina" | "agregador" | "rss";
+  secao?: Secao;
   financiador: string | null;
   ativo: boolean;
   observacao: string | null;

@@ -12,12 +12,14 @@ import re
 import time
 from datetime import date, datetime, timedelta, timezone
 
+import feedparser
 import httpx
+from bs4 import BeautifulSoup
 
 from . import coleta
 from .dedup import titulos_parecidos
 from .triagem import TEMAS, ErroConfigLLM, ErroLLM, chamar_llm
-from .util import limpar_espacos, normalizar_titulo, url_canonica
+from .util import BloqueadoPorRobots, baixar, limpar_espacos, normalizar_titulo, url_canonica
 
 log = logging.getLogger("radar")
 
@@ -116,6 +118,50 @@ def buscar_camara(cliente: httpx.Client, palavra: str, desde: date) -> list[cole
     return saida
 
 
+def _sobre_mobilidade(texto: str) -> bool:
+    return coleta._tem(texto, TERMOS_MOBILIDADE)
+
+
+def coletar_feed(cliente: httpx.Client, fonte: dict) -> coleta.ResultadoFonte:
+    """Feed de notícias: guarda os links vistos e devolve só os itens novos que falam de mobilidade."""
+    anteriores = set(fonte.get("snapshot_links") or [])
+    try:
+        r = baixar(cliente, fonte["url"])
+        feed = feedparser.parse(r.content)
+    except BloqueadoPorRobots as e:
+        return coleta.ResultadoFonte(fonte["id"], [], list(anteriores), f"bloqueada: {e}", False)
+    except httpx.HTTPStatusError as e:
+        return coleta.ResultadoFonte(fonte["id"], [], list(anteriores), f"erro HTTP {e.response.status_code}", False)
+    except Exception as e:  # noqa: BLE001
+        return coleta.ResultadoFonte(fonte["id"], [], list(anteriores), f"erro: {type(e).__name__}: {str(e)[:150]}", False)
+    if not feed.entries:
+        return coleta.ResultadoFonte(fonte["id"], [], list(anteriores), "feed vazio ou inválido", False)
+    atuais, candidatos = [], []
+    for e in feed.entries[:100]:
+        link = e.get("link")
+        if not link:
+            continue
+        chave = url_canonica(link)
+        atuais.append(chave)
+        if chave in anteriores:
+            continue
+        titulo = limpar_espacos(e.get("title", ""))
+        resumo = limpar_espacos(BeautifulSoup(e.get("summary", "") or "", "lxml").get_text(" "))[:1500]
+        if not _sobre_mobilidade(f"{titulo} {resumo}"):
+            continue
+        publicado = None
+        if e.get("published_parsed"):
+            publicado = datetime(*e["published_parsed"][:6], tzinfo=timezone.utc).isoformat()
+        candidatos.append(coleta.Candidato(
+            url=link, titulo=titulo, texto=f"{titulo}. {resumo}", origem="rss", fonte_id=fonte["id"],
+            extra={"veiculo": fonte["nome"], "publicado": publicado, "motor": "fonte"},
+        ))
+    snapshot = list(dict.fromkeys(atuais + list(anteriores)))[:3000]
+    return coleta.ResultadoFonte(
+        fonte["id"], candidatos[:40], snapshot, f"ok: {len(feed.entries)} itens, {len(candidatos)} sobre mobilidade", True, len(candidatos),
+    )
+
+
 def _data_iso(v) -> str | None:
     if not v:
         return None
@@ -173,13 +219,14 @@ def classificar_lote(cliente: httpx.Client, cfg, lote: list[dict], hoje: str) ->
 
 def eh_governo(url: str, veiculo: str | None) -> bool:
     v = (veiculo or "").lower()
-    return ".gov.br" in url or "gov.br" in v or v.startswith(("prefeitura", "governo", "ministério", "secretaria", "detran"))
+    return ".gov.br" in url or ".leg.br" in url or "gov.br" in v or v.startswith(("prefeitura", "governo", "ministério", "secretaria", "detran"))
 
 
-def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date) -> None:
+def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date, fontes: list[dict] | None = None) -> None:
     """Coleta e classifica as notícias do dia. `ex` é a Execucao de principal.py (log e estatísticas)."""
-    if not buscas:
-        ex.info("Atualidade: nenhuma busca ativa")
+    fontes = fontes or []
+    if not buscas and not fontes:
+        ex.info("Atualidade: nenhuma busca nem site ativo")
         return
     desde = (hoje - timedelta(days=21)).isoformat()
     recentes = banco.selecionar(
@@ -191,6 +238,27 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date)
 
     # ------------------------------------------------------------------ coleta
     candidatos: list[coleta.Candidato] = []
+    for fonte in fontes:
+        if fonte["tipo"] == "rss":
+            res = coletar_feed(cliente, fonte)
+        else:
+            res = coleta.coletar_pagina(cliente, fonte, [], filtro=_sobre_mobilidade)
+            for c in res.candidatos:
+                c.extra = {"veiculo": fonte["nome"], "motor": "fonte"}
+        ex.estat["atualidade_sites"] += 1
+        ex.info("Atualidade, site %s: %s (%d sobre mobilidade)", fonte["nome"], res.status, len(res.candidatos))
+        candidatos += res.candidatos
+        if not cfg.seco:
+            banco.atualizar(
+                "fontes", {"id": f"eq.{fonte['id']}"},
+                {
+                    "snapshot_links": res.snapshot, "ultima_verificacao": datetime.now(timezone.utc).isoformat(),
+                    "ultimo_status": res.status, "links_novos_ultima": res.novos,
+                    "falhas_seguidas": 0 if res.ok else int(fonte.get("falhas_seguidas") or 0) + 1,
+                },
+            )
+        time.sleep(1)
+
     for busca in buscas:
         try:
             if busca["motor"] == "camara":
@@ -230,7 +298,7 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date)
             "veiculo": veiculo, "publicado": c.extra.get("publicado"), "categoria": c.extra.get("categoria"),
             "origem": c.extra.get("motor", "google_news"), "consulta": c.consulta, "ocorrencias": 1,
         })
-    fila.sort(key=lambda f: (-f["ocorrencias"], f["origem"] != "camara"))
+    fila.sort(key=lambda f: (-f["ocorrencias"], f["origem"] == "google_news"))
     if len(fila) > cfg.max_atualidade:
         ex.info("Atualidade: %d notícias novas; classificando as %d mais citadas hoje", len(fila), cfg.max_atualidade)
         fila = fila[: cfg.max_atualidade]
