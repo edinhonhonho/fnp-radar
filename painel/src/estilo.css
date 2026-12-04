@@ -784,10 +784,10 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
 .atualidade-barra .opcao[aria-pressed="true"] { background: var(--marinho); border-color: var(--marinho); color: #fff; }
 .atualidade-barra .opcao[aria-pressed="true"] span { color: #ffffffb3; }
 .opcao i { width: 9px; height: 11px; border-radius: 0; flex: none; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M2 2h3.5a5 5 0 0 1 0 10H2' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M2 2h3.5a5 5 0 0 1 0 10H2' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
-.esfera-federal i { background: var(--federal); }
-.esfera-estadual i { background: var(--estadual); }
-.esfera-municipal i { background: var(--municipal); }
-.esfera-internacional i { background: var(--internacional); }
+.opcao.esfera-federal i { background: var(--federal); }
+.opcao.esfera-estadual i { background: var(--estadual); }
+.opcao.esfera-municipal i { background: var(--municipal); }
+.opcao.esfera-internacional i { background: var(--internacional); }
 .opcao[aria-pressed="true"] i { filter: drop-shadow(0 0 1px #fff); }
 .opcao-destaque { margin-left: auto; }
 .opcao-destaque svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
