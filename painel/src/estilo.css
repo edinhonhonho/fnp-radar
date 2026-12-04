@@ -781,10 +781,10 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
 .opcao-destaque svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 .atualidade-barra .opcao-destaque[aria-pressed="true"] { background: var(--amarelo); border-color: var(--amarelo); color: var(--marinho); }
 .opcao-destaque[aria-pressed="true"] svg { fill: currentColor; }
-.mapa-uf { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 40px; gap: 4px; }
+.mapa-uf { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .mapa-uf button {
   --forca: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 4px 5px 3px;
-  border: 0; border-radius: 6px; text-align: left; line-height: 1;
+  border: 0; border-radius: 6px; aspect-ratio: 1; min-width: 0; text-align: left; line-height: 1;
   background: color-mix(in srgb, var(--azul) calc(var(--forca) * 100%), var(--painel-2)); color: var(--texto-3);
 }
 .mapa-sigla { font-size: 9.5px; font-weight: 800; letter-spacing: .02em; }
