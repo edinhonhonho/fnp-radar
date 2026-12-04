@@ -165,12 +165,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
       <a className="pular" href="#conteudo">Pular para o conteúdo</a>
       <header className="topo">
         <div className="marca">
-          <svg className="marca-simbolo" viewBox="0 0 32 32" aria-hidden>
-            <circle cx="16" cy="16" r="14" />
-            <circle cx="16" cy="16" r="7" />
-            <path d="M16 16 L16 2 A14 14 0 0 1 28.1 9 Z" className="marca-feixe" />
-            <circle cx="22" cy="10" r="2.4" className="marca-blip" />
-          </svg>
+          <img src="/marca/fnp-simbolo-negativo.svg" alt="FNP" />
           <span>Radar de editais</span>
         </div>
         <nav aria-label="Telas" className="abas-topo">

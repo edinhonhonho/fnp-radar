@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { sb, traduzirErro } from "./api";
+import { Padrao } from "./Padrao";
 
 export const DOMINIO = "fnp.org.br";
 
@@ -32,11 +33,9 @@ export function Login({ semAcesso, email, aoSair }: { semAcesso?: boolean; email
 
   return (
     <main className="entrada">
-      <div className="entrada-escopo" aria-hidden>
-        <span className="feixe" />
-        <i /><i /><i /><i />
-      </div>
+      <Padrao />
       <section className="entrada-caixa">
+        <img className="entrada-logo" src="/marca/fnp-logo.svg" alt="Frente Nacional de Prefeitas e Prefeitos" />
         <h1>Radar de editais</h1>
         <p className="lede">Um agente lê páginas de financiadores e busca na web todo dia, e a IA separa os editais, prêmios e sinais de mobilidade urbana que importam para a equipe.</p>
         {semAcesso ? (

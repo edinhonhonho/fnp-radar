@@ -90,7 +90,13 @@ export function Varredura({ itens, horizonte, aoAbrir, selecionado }: Props) {
           <line x1={C} y1={C - R_MAX} x2={C} y2={C + R_MAX} className="eixo" />
 
           {pontos.map((p) => {
-            const raio = 4 + p.o.nota * 1.5;
+            const comp = 8 + p.o.nota * 1.8;
+            const curva = 5 + p.o.nota * 0.5;
+            // sem data: meia-volta do pattern, aberta para fora; com data: traço deitado na direção da volta
+            const forma =
+              p.dias === null
+                ? `M ${-curva} 0 A ${curva} ${curva} 0 0 0 ${curva} 0`
+                : `M ${-comp / 2} 0 L ${comp / 2} 0`;
             const atraso = (p.ang / 360) * VOLTA_S - VOLTA_S;
             const ativo = p.o.id === (foco ?? selecionado);
             return (
@@ -98,7 +104,7 @@ export function Varredura({ itens, horizonte, aoAbrir, selecionado }: Props) {
                 key={p.o.id}
                 className={`blip tipo-${p.o.tipo} ${p.dias === null ? "sem-data" : ""} ${p.dias !== null && p.dias <= 14 ? "perto" : ""} ${ativo ? "ativo" : ""}`}
                 style={{ animationDelay: `${atraso}s`, animationDuration: `${VOLTA_S}s` }}
-                transform={`translate(${p.x} ${p.y})`}
+                transform={`translate(${p.x} ${p.y}) rotate(${p.ang})`}
                 tabIndex={0}
                 role="button"
                 aria-label={`${p.o.titulo}, ${p.o.financiador ?? ROTULO_TIPO[p.o.tipo]}, ${p.dias === null ? "sem data" : textoPrazo(p.o.prazo)}, nota ${p.o.nota}`}
@@ -114,8 +120,8 @@ export function Varredura({ itens, horizonte, aoAbrir, selecionado }: Props) {
                   }
                 }}
               >
-                <circle r={raio + 7} className="blip-halo" />
-                <circle r={raio} className="blip-nucleo" />
+                <path d={forma} className="blip-halo" strokeWidth={18} />
+                <path d={forma} className="blip-traco" strokeWidth={ativo ? 9 : 7} />
               </g>
             );
           })}
