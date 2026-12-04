@@ -57,10 +57,12 @@ Em [aistudio.google.com](https://aistudio.google.com), clique em **Get API key**
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `GEMINI_API_KEY`
-   - opcional, para o e-mail diário: `SMTP_USUARIO` (um Gmail) e `SMTP_SENHA` (uma [senha de app](https://myaccount.google.com/apppasswords) desse Gmail)
-3. Na aba **Variables**, crie (todas opcionais):
-   - `RESUMO_PARA`: e-mails que recebem o resumo, separados por vírgula
+   - para o e-mail diário: `SMTP_USUARIO` (o Gmail que envia) e `SMTP_SENHA` (uma [senha de app](https://myaccount.google.com/apppasswords) desse Gmail). Sem eles, o e-mail fica desligado.
+3. Na aba **Variables**, crie:
    - `PAINEL_URL`: o endereço do painel, que entra como link no e-mail
+   - opcional, `RESUMO_PARA`: só para testes. Se preenchida, o e-mail vai apenas para esses endereços (separados por vírgula) em vez da equipe
+
+**E-mail diário.** Depois de cada rodada, se houver novidade, sai um e-mail com as oportunidades novas acima da nota mínima, as notícias com nota 5 e um resumo curto das outras notícias, escrito pela IA. Vai em cópia oculta para todos os membros ativos. Cada pessoa desliga o recebimento clicando na própria foto no painel. Para isso funcionar, rode também `supabase/equipe.sql`.
 4. Em **Actions → Radar mobilidade diário → Run workflow**, marque **Teste sem gravar no banco** e rode. Confira o resumo da execução. Depois rode sem marcar a opção. A partir daí ele roda sozinho todo dia às 7h17 (horário de Brasília).
 
 A primeira execução cria a "linha de base" de cada página. A partir da segunda, ela compara os links com os do dia anterior, e só o que for novo segue para avaliação.

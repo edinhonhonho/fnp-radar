@@ -16,6 +16,15 @@ function inicial(m: { nome?: string | null; email: string }) {
   return (m.nome || m.email).slice(0, 1).toUpperCase();
 }
 
+// Foto da conta Google; se não houver ou não carregar, a inicial do nome.
+function Rosto({ url, texto }: { url?: string | null; texto: string }) {
+  const [falhou, setFalhou] = useState(false);
+  if (url && !falhou) {
+    return <img className="avatar avatar-foto" src={url} alt="" referrerPolicy="no-referrer" onError={() => setFalhou(true)} />;
+  }
+  return <span className="avatar" aria-hidden>{texto}</span>;
+}
+
 // Menu da conta: abre ao passar o mouse, ao focar ou ao clicar na foto. Traz a equipe e o botão de sair.
 export function Conta({ eu, nome, foto, membros, aoMudar, aoErro, aoSair }: Props) {
   const [aberto, setAberto] = useState(false);
@@ -24,6 +33,17 @@ export function Conta({ eu, nome, foto, membros, aoMudar, aoErro, aoSair }: Prop
   const souAdmin = membros.some((m) => m.email === eu && m.papel === "admin");
   const ativos = membros.filter((m) => m.ativo !== false);
   const bloqueados = membros.filter((m) => m.ativo === false);
+  const euMembro = membros.find((m) => m.email === eu);
+  const semColunaEmail = !!euMembro && euMembro.recebe_email === undefined;
+
+  async function alternarEmail(recebe: boolean) {
+    try {
+      await api.definirRecebeEmail(eu, recebe);
+      aoMudar();
+    } catch (e) {
+      aoErro((e as Error).message);
+    }
+  }
 
   function abrir() {
     window.clearTimeout(fechar.current);
@@ -61,7 +81,7 @@ export function Conta({ eu, nome, foto, membros, aoMudar, aoErro, aoSair }: Prop
     const euMesmo = m.email === eu;
     return (
       <li key={m.email} className={m.ativo === false ? "bloqueado" : ""}>
-        <span className="avatar" aria-hidden>{inicial(m)}</span>
+        <Rosto url={m.foto || (euMesmo ? foto : null)} texto={inicial(m)} />
         <span className="conta-pessoa">
           <span className="membro-nome">{m.nome || m.email.split("@")[0]}{euMesmo ? " (você)" : ""}</span>
           <span className="membro-email">{m.email}</span>
@@ -117,6 +137,24 @@ export function Conta({ eu, nome, foto, membros, aoMudar, aoErro, aoSair }: Prop
               <span>{eu}</span>
             </span>
           </header>
+
+          <section className="conta-email">
+            <label className="interruptor">
+              <input
+                type="checkbox"
+                checked={euMembro?.recebe_email !== false}
+                disabled={!euMembro || semColunaEmail}
+                onChange={(e) => alternarEmail(e.target.checked)}
+              />
+              <span className="interruptor-trilho" aria-hidden />
+              <span>Receber o e-mail diário</span>
+            </label>
+            <p className="ajuda">
+              {semColunaEmail
+                ? "Um admin precisa rodar supabase/equipe.sql no Supabase para cada pessoa poder escolher."
+                : "Chega depois da rodada das 7h17 quando há novidade: oportunidades novas, notícias com nota 5 e um resumo do resto."}
+            </p>
+          </section>
 
           <section className="conta-equipe">
             <h2>Equipe, {ativos.length} {ativos.length === 1 ? "pessoa" : "pessoas"}</h2>

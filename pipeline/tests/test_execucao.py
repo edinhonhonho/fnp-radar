@@ -16,8 +16,9 @@ class BancoFalso:
     def selecionar(self, tabela, params=None, limite=10000):
         linhas = list(self.t.get(tabela, []))
         params = params or {}
-        if params.get("ativo") == "is.true":
-            linhas = [l for l in linhas if l.get("ativo", True)]
+        for campo, cond in params.items():
+            if cond == "is.true":
+                linhas = [l for l in linhas if l.get(campo, True)]
         if params.get("id", "").startswith("eq."):
             linhas = [l for l in linhas if str(l["id"]) == params["id"][3:]]
         return [dict(l) for l in linhas]
@@ -344,3 +345,69 @@ def test_regua_da_atualidade_vai_para_o_prompt(monkeypatch):
     atualidade.classificar_lote(None, cfg, lote, "2026-12-04", "  ")
     assert "Só quero notícias de Brasília." in vistos[0]
     assert "Frente Nacional de Prefeitas e Prefeitos" in vistos[1]
+
+
+def test_email_diario_vai_para_membros_com_noticias(monkeypatch):
+    from radar import resumo
+
+    enviados = []
+
+    class SMTPFalso:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def login(self, u, s): pass
+        def send_message(self, msg): enviados.append(msg)
+
+    monkeypatch.setattr(resumo.smtplib, "SMTP_SSL", SMTPFalso)
+    rss = """<?xml version="1.0"?><rss><channel>
+    <item><title>Contran muda regra de velocidade - Jornal A</title><link>https://news.google.com/a1</link>
+      <source url="https://a.com">Jornal A</source><description>trânsito</description></item>
+    <item><title>Recife amplia faixas de ônibus - Jornal B</title><link>https://news.google.com/b1</link>
+      <source url="https://b.com">Jornal B</source><description>ônibus</description></item>
+    </channel></rss>"""
+    respostas = {
+        "a1": {"relevante": True, "titulo": "Contran muda regra de velocidade", "escopo": "federal", "nota": 5, "resumo": "r",
+               "motivo": "Muda a sinalização das prefeituras"},
+        "b1": {"relevante": True, "titulo": "Recife amplia faixas de ônibus", "escopo": "municipal", "uf": "PE", "municipio": "Recife",
+               "nota": 3, "resumo": "r"},
+    }
+
+    def responder(req):
+        url = str(req.url)
+        if "news.google.com/rss" in url:
+            return httpx.Response(200, text=rss, headers={"content-type": "application/rss+xml"})
+        if url.endswith("/chat/completions"):
+            prompt = json.loads(req.content)["messages"][0]["content"]
+            if "Resuma o dia" in prompt:
+                return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"frases": ["Recife mexeu em faixas de ônibus."]})}}]})
+            itens = []
+            for bloco in prompt.split("--- id: ")[1:]:
+                item_id = bloco.split("\n", 1)[0].strip()
+                url_item = bloco.split("URL: ", 1)[1].split("\n", 1)[0]
+                chave = next((k for k in respostas if k in url_item), None)
+                itens.append({"id": item_id, **(respostas.get(chave) or {"relevante": False, "nota": 0})})
+            return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"itens": itens})}}]})
+        return httpx.Response(404)
+
+    banco = BancoFalso({
+        "perfil": [], "fontes": [], "oportunidades": [], "vistos": [], "execucoes": [], "noticias": [],
+        "buscas": [{"id": 1, "consulta": "mobilidade urbana", "motor": "google_news", "idioma": "pt", "ativo": True, "secao": "atualidade"}],
+        "membros": [
+            {"email": "ana@fnp.org.br", "ativo": True, "recebe_email": True},
+            {"email": "caio@fnp.org.br", "ativo": True, "recebe_email": False},
+            {"email": "saiu@fnp.org.br", "ativo": False, "recebe_email": True},
+        ],
+    })
+    cfg = config()
+    cfg.smtp_usuario, cfg.smtp_senha, cfg.painel_url = "radar@fnp.org.br", "x", "https://radar.fnp.org.br"
+    with httpx.Client(transport=httpx.MockTransport(responder)) as cliente:
+        r = rodar(cfg, banco, cliente, hoje=date(2026, 12, 3))
+    assert r["status"] == "ok", banco.t["execucoes"][0]["log"]
+    assert len(enviados) == 1
+    msg = enviados[0]
+    assert msg["Bcc"] == "ana@fnp.org.br"
+    assert "1 notícia para ler hoje" in msg["Subject"]
+    corpo = msg.get_body(("html",)).get_content()
+    assert "Contran muda regra de velocidade" in corpo and "Muda a sinalização das prefeituras" in corpo
+    assert "Recife mexeu em faixas de ônibus." in corpo and "https://radar.fnp.org.br/#atualidade" in corpo

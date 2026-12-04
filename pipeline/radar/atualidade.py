@@ -264,12 +264,14 @@ def eh_governo(url: str, veiculo: str | None) -> bool:
     return ".gov.br" in url or ".leg.br" in url or "gov.br" in v or v.startswith(("prefeitura", "governo", "ministério", "secretaria", "detran"))
 
 
-def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date, fontes: list[dict] | None = None, regua: str | None = None) -> None:
-    """Coleta e classifica as notícias do dia. `ex` é a Execucao de principal.py (log e estatísticas)."""
+def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date, fontes: list[dict] | None = None, regua: str | None = None) -> list[dict]:
+    """Coleta e classifica as notícias do dia e devolve as que foram guardadas.
+    `ex` é a Execucao de principal.py (log e estatísticas)."""
     fontes = fontes or []
+    guardadas: list[dict] = []
     if not buscas and not fontes:
         ex.info("Atualidade: nenhuma busca nem site ativo")
-        return
+        return guardadas
     desde = (hoje - timedelta(days=21)).isoformat()
     recentes = banco.selecionar(
         "noticias", {"select": "id,url_canonica,titulo_normalizado,ocorrencias", "descoberto_em": f"gte.{desde}"},
@@ -394,9 +396,11 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
             if not cfg.seco:
                 _inserir_noticia(banco, nova, ex)
             recentes.append(nova)
+            guardadas.append(nova)
             novos_vistos.append({"url_hash": chave_vista(item["url"]), "url": item["url"], "resultado": "notícia"})
             ex.estat["atualidade_novas"] += 1
 
     if not cfg.seco:
         for i in range(0, len(novos_vistos), 500):
             banco.upsert("vistos", novos_vistos[i: i + 500], "url_hash")
+    return guardadas

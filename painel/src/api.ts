@@ -85,7 +85,11 @@ export const api = {
 
   async membros(): Promise<Membro[]> {
     if (!sb) return demo.membros;
-    return ok(await sb.from("membros").select("email,nome,papel,ativo").order("email")) as Membro[];
+    return ok(await sb.from("membros").select("*").order("email")) as Membro[];
+  },
+  async definirRecebeEmail(eu: string, recebe: boolean): Promise<void> {
+    if (!sb) return demo.atualizarMembro(eu, { recebe_email: recebe });
+    ok(await sb.rpc("definir_recebe_email", { recebe }));
   },
   async atualizarMembro(email: string, valores: Partial<Membro>): Promise<void> {
     if (!sb) return demo.atualizarMembro(email, valores);

@@ -145,9 +145,9 @@ const perfil: Perfil = {
 };
 
 const membros: Membro[] = [
-  { email: "edinho@fnp.org.br", nome: "Edinho", papel: "admin" },
-  { email: "ana@fnp.org.br", nome: "Ana", papel: "membro", ativo: true },
-  { email: "caio@fnp.org.br", nome: "Caio", papel: "membro", ativo: true },
+  { email: "edinho@fnp.org.br", nome: "Edinho", papel: "admin", recebe_email: true },
+  { email: "ana@fnp.org.br", nome: "Ana", papel: "membro", ativo: true, recebe_email: true },
+  { email: "caio@fnp.org.br", nome: "Caio", papel: "membro", ativo: true, recebe_email: false },
   { email: "estagio@fnp.org.br", nome: null, papel: "membro", ativo: false },
 ];
 

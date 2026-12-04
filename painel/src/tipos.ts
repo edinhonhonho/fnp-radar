@@ -72,6 +72,9 @@ export interface Membro {
   nome: string | null;
   papel: "admin" | "membro";
   ativo?: boolean;
+  /** Ausente enquanto supabase/equipe.sql não for rodado. */
+  recebe_email?: boolean;
+  foto?: string | null;
 }
 
 export interface Execucao {

@@ -261,11 +261,12 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
                 banco.upsert("vistos", novos_vistos[i: i + 500], "url_hash")
 
         # ------------------------------------------------------------------ atualidade
+        noticias_novas: list[dict] = []
         if not tem_atualidade:
             ex.info("Atualidade desligada: rode supabase/atualidade.sql no Supabase para ligar")
         else:
             try:
-                atualidade.rodar(cfg, banco, cliente, buscas_atualidade, ex, hoje, fontes_atualidade, perfil.get("texto_atualidade"))
+                noticias_novas = atualidade.rodar(cfg, banco, cliente, buscas_atualidade, ex, hoje, fontes_atualidade, perfil.get("texto_atualidade")) or []
             except Exception as e:  # noqa: BLE001
                 ex.erro("Atualidade interrompida: %s: %s", type(e).__name__, str(e)[:300])
 
@@ -276,11 +277,28 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
 
         # ------------------------------------------------------------------ resumo
         destaque = [o for o in novas if o["nota"] >= int(perfil.get("nota_minima_resumo") or 4)]
-        texto_md = resumo.markdown(destaque, ex.estat)
+        texto_md = resumo.markdown(destaque, ex.estat, noticias_novas)
         resumo.escrever_resumo_actions(texto_md)
-        if destaque and not cfg.seco:
-            if resumo.enviar_email(cfg, destaque):
-                ex.info("Resumo enviado para %s", ", ".join(cfg.resumo_para))
+        ler_hoje, outras = resumo.dividir_noticias(noticias_novas)
+        if (destaque or ler_hoje or outras) and not cfg.seco:
+            if not (cfg.smtp_usuario and cfg.smtp_senha):
+                ex.info("E-mail diário desligado: faltam os secrets SMTP_USUARIO e SMTP_SENHA no GitHub")
+            else:
+                try:
+                    para, origem = resumo.destinatarios(cfg, banco)
+                    frases = resumo.resumir_outras(cliente, cfg, outras)
+                    ok = resumo.enviar_email(
+                        cfg, para, resumo.assunto(destaque, ler_hoje, outras, hoje), texto_md,
+                        resumo.html_email(destaque, cfg.painel_url, noticias_novas, frases, hoje),
+                    )
+                    if ok:
+                        ex.info("E-mail diário enviado para %d pessoas (%s)", len(para), origem)
+                    elif not para:
+                        ex.info("E-mail diário: ninguém da equipe está com o recebimento ligado")
+                    else:
+                        ex.erro("E-mail diário não saiu: confira SMTP_USUARIO e SMTP_SENHA")
+                except Exception as e:  # noqa: BLE001
+                    ex.erro("E-mail diário falhou: %s: %s", type(e).__name__, str(e)[:200])
         ex.info("Fim: %s", dict(ex.estat))
         status = "ok" if ex.erros == 0 else "parcial"
     except Exception as e:  # noqa: BLE001
