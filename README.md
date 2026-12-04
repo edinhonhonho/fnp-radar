@@ -27,7 +27,7 @@ GitHub Actions (todo dia, 7h17)        Supabase (banco + login)        Vercel (p
 
 1. Em [supabase.com](https://supabase.com), crie um projeto novo no plano Free (o plano grátis permite 2 projetos ativos).
 2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/schema.sql` e rode.
-3. Rode também `supabase/seed.sql` e depois `supabase/login-google.sql`, cada um numa query nova.
+3. Rode também `supabase/seed.sql`, depois `supabase/login-google.sql` e por fim `supabase/somente-admin-edita.sql`, cada um numa query nova.
 4. Login só com Google e só para contas @fnp.org.br:
    - no Google Cloud, crie um cliente OAuth do tipo **Aplicativo da Web** com o URI de redirecionamento `https://<seu-projeto>.supabase.co/auth/v1/callback`;
    - no Supabase, em **Authentication → Sign In / Providers**, ligue **Google** com o Client ID e o Client Secret, e desligue **Email**;
@@ -71,12 +71,13 @@ Quem tem conta Google @fnp.org.br entra sozinho na equipe no primeiro acesso, e 
 
 ## Uso no dia a dia
 
-- **Radar:** o centro é hoje e a distância até o centro é o tempo até o prazo. Cada ponto é um edital ou prêmio, o tamanho é a nota, e cada financiador fica sempre na mesma direção. O círculo rosado marca os próximos 14 dias. Ao lado, o que o agente leu e triou na última varredura.
-- **Triagem:** a caixa de entrada pelo teclado. `j`/`k` navegam, `a` marca como avaliando, `v` como vamos submeter, `s` como submetido, `d` descarta, `Enter` abre o link e `/` filtra.
-- **Sinais:** anúncios de financiadores que ainda não viraram chamada.
-- **Fontes:** inclui, pausa ou remove páginas, feeds e buscas, e mostra quais estão falhando. Na aba **Régua de avaliação** fica o texto que o modelo usa para dar nota.
-- **Arquivo:** o calendário de quando cada financiador abriu oportunidades e o registro de cada execução.
-- `Ctrl K` (ou `Cmd K`) procura qualquer oportunidade ou leva a qualquer tela. `g` seguido de `r`, `t`, `s`, `f`, `a` ou `e` troca de tela.
+- **Radar:** o centro é hoje e a distância até o centro é o tempo até o prazo. Cada traço é um edital ou prêmio, o comprimento é a nota, e cada financiador fica sempre na mesma direção. O círculo rosado marca os próximos 14 dias. Embaixo, a conta do que ficou fora do radar e por quê.
+- **Triagem:** a lista de tudo o que o robô achou, separada por faixa de prazo. `↑`/`↓` (ou `j`/`k`) navegam, `Enter` abre o site e `/` busca. Admins também mudam a situação pelo teclado: `a` avaliando, `v` vamos submeter, `s` submetido, `d` descartado, `n` novo.
+- **Sinais:** anúncios de financiadores que ainda não viraram chamada. Têm situações próprias: Novo, Acompanhando e Sem interesse.
+- **Configurações:** páginas monitoradas, buscas diárias, régua de avaliação (o texto que a IA usa para dar nota), execuções do robô e o calendário de quando cada financiador abriu oportunidades.
+- `Ctrl K` (ou `Cmd K`) procura qualquer oportunidade ou leva a qualquer tela. `g` seguido de `r`, `t`, `s` ou `c` troca de tela.
+
+**Quem pode mudar o quê:** todo mundo da equipe vê tudo. Só admins mudam situação, responsável, anotações, fontes, buscas e a régua. O banco garante isso, não só o painel.
 
 **Dica para ampliar a busca de graça:** crie um [Alerta do Google](https://www.google.com/alerts) (por exemplo `"chamada pública" mobilidade`), escolha a entrega por **Feed RSS** e cole o link em Fontes como **Feed RSS**.
 

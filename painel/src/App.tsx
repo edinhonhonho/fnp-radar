@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { api, MODO_DEMO, sb } from "./api";
-import { Arquivo } from "./Arquivo";
+import { Configuracoes, type SecaoConfig } from "./Configuracoes";
 import { Detalhe } from "./Detalhe";
 import { Conta } from "./Conta";
-import { Fontes } from "./Fontes";
 import { dataCurta, diasAte, quandoFoi, textoValor } from "./formato";
 import { Varredura } from "./Varredura";
 import { Login } from "./Login";
@@ -13,19 +12,28 @@ import { Sinais } from "./Sinais";
 import { FILTROS_PADRAO, Triagem, type FiltrosTriagem } from "./Triagem";
 import { ROTULO_STATUS, ROTULO_TIPO, type Execucao, type Membro, type Oportunidade, type Status } from "./tipos";
 
-type Tela = "radar" | "triagem" | "sinais" | "fontes" | "arquivo";
+type Tela = "radar" | "triagem" | "sinais" | "config";
 const TELAS: Array<{ id: Tela; rotulo: string; tecla: string }> = [
   { id: "radar", rotulo: "Radar", tecla: "r" },
   { id: "triagem", rotulo: "Triagem", tecla: "t" },
   { id: "sinais", rotulo: "Sinais", tecla: "s" },
-  { id: "fontes", rotulo: "Fontes", tecla: "f" },
-  { id: "arquivo", rotulo: "Arquivo", tecla: "a" },
+  { id: "config", rotulo: "Configurações", tecla: "c" },
 ];
+const SECOES_CONFIG: SecaoConfig[] = ["paginas", "buscas", "regua", "execucoes", "calendario"];
+
+// Endereços antigos (#fontes, #arquivo) continuam valendo
+function lerEndereco(): { tela: Tela; secao: SecaoConfig } {
+  const [a, b] = window.location.hash.replace("#", "").split("/");
+  if (a === "fontes") return { tela: "config", secao: "paginas" };
+  if (a === "arquivo") return { tela: "config", secao: "execucoes" };
+  const secao = SECOES_CONFIG.includes(b as SecaoConfig) ? (b as SecaoConfig) : "paginas";
+  return { tela: TELAS.some((t) => t.id === a) ? (a as Tela) : "radar", secao };
+}
 
 function telaDoEndereco(): Tela {
-  const h = window.location.hash.replace("#", "") as Tela;
-  return TELAS.some((t) => t.id === h) ? h : "radar";
+  return lerEndereco().tela;
 }
+
 
 function lerVisita(): number {
   try {
@@ -60,6 +68,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
   const [tela, setTela] = useState<Tela>(telaDoEndereco);
   const [itens, setItens] = useState<Oportunidade[]>([]);
   const [membros, setMembros] = useState<Membro[]>([]);
+  // Só admins mudam alguma coisa; o banco também barra quem não é admin
   const [execucoes, setExecucoes] = useState<Execucao[]>([]);
   const [carregado, setCarregado] = useState(false);
   const [semAcesso, setSemAcesso] = useState(false);
@@ -103,8 +112,13 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
       });
   }, [erro]);
 
+  const [secao, setSecao] = useState<SecaoConfig>(() => lerEndereco().secao);
   useEffect(() => {
-    const ir = () => setTela(telaDoEndereco());
+    const ir = () => {
+      const e = lerEndereco();
+      setTela(e.tela);
+      setSecao(e.secao);
+    };
     window.addEventListener("hashchange", ir);
     return () => window.removeEventListener("hashchange", ir);
   }, []);
@@ -113,6 +127,10 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
     window.location.hash = t;
     setTela(t);
     setGaveta(null);
+  }, []);
+  const irParaSecao = useCallback((s: SecaoConfig) => {
+    window.location.hash = `config/${s}`;
+    setSecao(s);
   }, []);
 
   useEffect(() => {
@@ -149,6 +167,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
     [tela],
   );
 
+  const podeEditar = MODO_DEMO || membros.some((m) => m.email.toLowerCase() === eu.toLowerCase() && m.papel === "admin" && m.ativo !== false);
   const abertas = useMemo(() => itens.filter((o) => ["novo", "avaliando", "vai_submeter"].includes(o.status)), [itens]);
   const novasTriagem = abertas.filter((o) => o.status === "novo").length;
 
@@ -217,12 +236,13 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
             {tela === "triagem" && (
               <Triagem
                 itens={itens} membros={membros} eu={eu} filtros={filtros} setFiltros={setFiltros}
-                selecionado={selecionado} setSelecionado={setSelecionado} aoMudar={aoMudar} aoErro={erro}
+                selecionado={selecionado} setSelecionado={setSelecionado} aoMudar={aoMudar} aoErro={erro} podeEditar={podeEditar}
               />
             )}
             {tela === "sinais" && <Sinais itens={itens} aoAbrir={abrir} />}
-            {tela === "fontes" && <Fontes eu={eu} aoErro={erro} aoAviso={aviso} />}
-            {tela === "arquivo" && <Arquivo itens={itens} aoErro={erro} />}
+            {tela === "config" && (
+              <Configuracoes secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} itens={itens} aoErro={erro} aoAviso={aviso} />
+            )}
           </>
         )}
       </main>
@@ -231,7 +251,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
         <div className="gaveta-fundo" onMouseDown={() => setGaveta(null)}>
           <aside className="gaveta" role="dialog" aria-label={itemGaveta.titulo} onMouseDown={(e) => e.stopPropagation()}>
             <button className="fechar" onClick={() => setGaveta(null)} aria-label="Fechar">Fechar <kbd>Esc</kbd></button>
-            <Detalhe o={itemGaveta} membros={membros} aoMudar={aoMudar} aoErro={erro} />
+            <Detalhe o={itemGaveta} membros={membros} aoMudar={aoMudar} aoErro={erro} podeEditar={podeEditar} />
           </aside>
         </div>
       )}

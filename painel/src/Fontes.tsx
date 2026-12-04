@@ -3,9 +3,11 @@ import { api } from "./api";
 import { dominio, quandoFoi } from "./formato";
 import type { Busca, Fonte, Perfil } from "./tipos";
 
-type Aba = "paginas" | "buscas" | "regua";
+export type AbaFontes = "paginas" | "buscas" | "regua";
 
 interface Props {
+  aba: AbaFontes;
+  podeEditar: boolean;
   eu: string;
   aoErro: (msg: string) => void;
   aoAviso: (msg: string) => void;
@@ -24,8 +26,7 @@ function saude(f: Fonte): { classe: string; texto: string } {
 
 const FONTE_VAZIA = { nome: "", url: "", tipo: "pagina" as Fonte["tipo"], financiador: "", observacao: "" };
 
-export function Fontes({ eu, aoErro, aoAviso }: Props) {
-  const [aba, setAba] = useState<Aba>("paginas");
+export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
   const [fontes, setFontes] = useState<Fonte[]>([]);
   const [buscas, setBuscas] = useState<Busca[]>([]);
   const [perfil, setPerfil] = useState<Perfil | null>(null);
@@ -128,26 +129,13 @@ export function Fontes({ eu, aoErro, aoAviso }: Props) {
 
   return (
     <div className="fontes">
-      <header className="pagina-cabeca">
-        <h1>Fontes</h1>
-        <p className="lede">O que o radar lê todo dia. Qualquer pessoa da equipe pode incluir, pausar ou tirar fontes.</p>
-      </header>
-
-      <nav className="abas" role="tablist">
-        <button role="tab" aria-selected={aba === "paginas"} onClick={() => setAba("paginas")}>
-          Páginas monitoradas <span className="contador">{fontes.length}</span>
-          {problemas > 0 && <span className="alerta-pequeno" title="Fontes com falha">{problemas}</span>}
-        </button>
-        <button role="tab" aria-selected={aba === "buscas"} onClick={() => setAba("buscas")}>
-          Buscas diárias <span className="contador">{buscas.length}</span>
-        </button>
-        <button role="tab" aria-selected={aba === "regua"} onClick={() => setAba("regua")}>
-          Régua de avaliação
-        </button>
-      </nav>
+      {problemas > 0 && aba === "paginas" && (
+        <p className="erro">{problemas === 1 ? "1 fonte falhou" : `${problemas} fontes falharam`} na última verificação.</p>
+      )}
 
       {aba === "paginas" && (
         <>
+          {podeEditar && (
           <form className="form-fonte" onSubmit={salvarFonte}>
             <h2>{form.id ? "Editar fonte" : "Adicionar fonte"}</h2>
             <div className="grade-form">
@@ -184,6 +172,7 @@ export function Fontes({ eu, aoErro, aoAviso }: Props) {
               Dica: prefira a página de “chamadas”, “oportunidades” ou “notícias” do financiador. Para qualquer assunto, crie um Alerta do Google com entrega por “Feed RSS” e cole o link aqui como Feed RSS.
             </p>
           </form>
+          )}
 
           <table className="tabela">
             <thead>
@@ -212,9 +201,11 @@ export function Fontes({ eu, aoErro, aoAviso }: Props) {
                     <td className="num">{f.links_novos_ultima}</td>
                     <td>{f.ultima_verificacao ? quandoFoi(f.ultima_verificacao) : "—"}</td>
                     <td className="acoes-linha">
+                      {podeEditar && (<>
                       <button className="botao-texto" onClick={() => setForm({ id: f.id, nome: f.nome, url: f.url, tipo: f.tipo, financiador: f.financiador ?? "", observacao: f.observacao ?? "" })}>Editar</button>
                       <button className="botao-texto" onClick={() => alternar(f)}>{f.ativo ? "Pausar" : "Retomar"}</button>
                       <button className="botao-texto perigo" onClick={() => remover(f)}>Remover</button>
+                      </>)}
                     </td>
                   </tr>
                 );
@@ -226,6 +217,7 @@ export function Fontes({ eu, aoErro, aoAviso }: Props) {
 
       {aba === "buscas" && (
         <>
+          {podeEditar && (
           <form className="form-busca" onSubmit={salvarBusca}>
             <label className="campo largo">
               <span>Nova busca diária</span>
@@ -247,6 +239,7 @@ export function Fontes({ eu, aoErro, aoAviso }: Props) {
             </label>
             <button className="botao" type="submit">Adicionar busca</button>
           </form>
+          )}
           <p className="ajuda">
             Google (via Gemini) acha páginas de editais; Google Notícias é melhor para sinais. A cota gratuita do Gemini cobre bem até umas 40 buscas por dia.
           </p>
@@ -255,14 +248,14 @@ export function Fontes({ eu, aoErro, aoAviso }: Props) {
               <li key={b.id} className={b.ativo ? "" : "inativa"}>
                 <span className="consulta">{b.consulta}</span>
                 <span className="motor">{ROTULO_MOTOR[b.motor]}, {{ pt: "português", en: "inglês", es: "espanhol" }[b.idioma]}</span>
-                <span className="acoes-linha">
+                {podeEditar && <span className="acoes-linha">
                   <button className="botao-texto" onClick={async () => { await api.salvarBusca({ id: b.id, ativo: !b.ativo }).catch((e) => aoErro(e.message)); carregar(); }}>
                     {b.ativo ? "Pausar" : "Retomar"}
                   </button>
                   <button className="botao-texto perigo" onClick={async () => { if (confirm("Remover esta busca?")) { await api.removerBusca(b.id).catch((e) => aoErro(e.message)); carregar(); } }}>
                     Remover
                   </button>
-                </span>
+                </span>}
               </li>
             ))}
           </ul>
@@ -271,24 +264,21 @@ export function Fontes({ eu, aoErro, aoAviso }: Props) {
 
       {aba === "regua" && (
         <div className="regua">
-          <p className="lede">
-            É este texto que o modelo lê antes de dar nota a cada oportunidade. Diga o que interessa, o que não interessa e quem é a equipe. Mudou de foco? Mude aqui.
-          </p>
-          <textarea rows={16} value={textoPerfil} onChange={(e) => setTextoPerfil(e.target.value)} />
+          <textarea rows={16} readOnly={!podeEditar} value={textoPerfil} onChange={(e) => setTextoPerfil(e.target.value)} />
           <div className="grade-form">
             <label className="campo largo">
               <span>Palavras extras para o filtro inicial (separadas por vírgula)</span>
-              <input value={extras} placeholder="Ex.: hidrovia, teleférico, VLT" onChange={(e) => setExtras(e.target.value)} />
+              <input readOnly={!podeEditar} value={extras} placeholder="Ex.: hidrovia, teleférico, VLT" onChange={(e) => setExtras(e.target.value)} />
             </label>
             <label className="campo">
               <span>Nota mínima para entrar no e-mail diário</span>
-              <select value={notaResumo} onChange={(e) => setNotaResumo(Number(e.target.value))}>
+              <select disabled={!podeEditar} value={notaResumo} onChange={(e) => setNotaResumo(Number(e.target.value))}>
                 {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} ou mais</option>)}
               </select>
             </label>
           </div>
           <div className="acoes">
-            <button className="botao" onClick={salvarPerfil}>Salvar régua</button>
+            {podeEditar && <button className="botao" onClick={salvarPerfil}>Salvar régua</button>}
             {perfil && <span className="sutil">Última mudança {quandoFoi(perfil.atualizado_em)}{perfil.atualizado_por ? ` por ${perfil.atualizado_por.split("@")[0]}` : ""}</span>}
           </div>
         </div>

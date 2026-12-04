@@ -199,20 +199,24 @@ begin
 end $$;
 
 drop policy if exists "membros editam oportunidades" on public.oportunidades;
-create policy "membros editam oportunidades" on public.oportunidades
-  for update to authenticated using (public.eh_membro()) with check (public.eh_membro());
+drop policy if exists "admins editam oportunidades" on public.oportunidades;
+create policy "admins editam oportunidades" on public.oportunidades
+  for update to authenticated using (public.eh_admin()) with check (public.eh_admin());
 
 drop policy if exists "membros editam perfil" on public.perfil;
-create policy "membros editam perfil" on public.perfil
-  for update to authenticated using (public.eh_membro()) with check (public.eh_membro());
+drop policy if exists "admins editam perfil" on public.perfil;
+create policy "admins editam perfil" on public.perfil
+  for update to authenticated using (public.eh_admin()) with check (public.eh_admin());
 
 drop policy if exists "membros gerenciam fontes" on public.fontes;
-create policy "membros gerenciam fontes" on public.fontes
-  for all to authenticated using (public.eh_membro()) with check (public.eh_membro());
+drop policy if exists "admins gerenciam fontes" on public.fontes;
+create policy "admins gerenciam fontes" on public.fontes
+  for all to authenticated using (public.eh_admin()) with check (public.eh_admin());
 
 drop policy if exists "membros gerenciam buscas" on public.buscas;
-create policy "membros gerenciam buscas" on public.buscas
-  for all to authenticated using (public.eh_membro()) with check (public.eh_membro());
+drop policy if exists "admins gerenciam buscas" on public.buscas;
+create policy "admins gerenciam buscas" on public.buscas
+  for all to authenticated using (public.eh_admin()) with check (public.eh_admin());
 
 drop policy if exists "admins gerenciam membros" on public.membros;
 create policy "admins gerenciam membros" on public.membros

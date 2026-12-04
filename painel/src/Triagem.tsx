@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { ATALHOS_STATUS, Detalhe } from "./Detalhe";
 import { dataCurta, diasAte, nomeCurto, quandoFoi, semAcento, textoValor } from "./formato";
-import { ROTULO_STATUS, ROTULO_TEMA, ROTULO_TIPO, type Membro, type Oportunidade, type Status, type Tipo } from "./tipos";
+import { ROTULO_ABRANGENCIA, ROTULO_ELEGIVEL, ROTULO_TEMA, ROTULO_TIPO, STATUS_DO_TIPO, rotuloStatus, type Membro, type Oportunidade, type Status, type Tipo } from "./tipos";
 
 type Visao = "abertas" | Status | "todas";
 type Ordem = "prazo" | "nota" | "recentes";
@@ -26,10 +26,10 @@ const ABERTAS: Status[] = ["novo", "avaliando", "vai_submeter"];
 const SITUACOES: Array<[Visao, string]> = [
   ["abertas", "Em aberto"],
   ["novo", "Novas"],
-  ["avaliando", "Avaliando"],
+  ["avaliando", "Avaliando ou acompanhando"],
   ["vai_submeter", "Vamos submeter"],
   ["submetido", "Submetidas"],
-  ["descartado", "Descartadas"],
+  ["descartado", "Descartadas ou sem interesse"],
   ["todas", "Todas"],
 ];
 
@@ -69,9 +69,10 @@ interface Props {
   setSelecionado: (id: number | null) => void;
   aoMudar: (o: Oportunidade) => void;
   aoErro: (msg: string) => void;
+  podeEditar: boolean;
 }
 
-export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, setSelecionado, aoMudar, aoErro }: Props) {
+export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, setSelecionado, aoMudar, aoErro, podeEditar }: Props) {
   const lista = useRef<HTMLOListElement>(null);
   const [mostrarDetalheMovel, setMostrarDetalheMovel] = useState(false);
   const [maisFiltros, setMaisFiltros] = useState(false);
@@ -128,8 +129,8 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
       } else if (e.key === "/") {
         e.preventDefault();
         document.getElementById("busca-triagem")?.focus();
-      } else if (atual) {
-        const achado = ATALHOS_STATUS.find(([, t]) => t === e.key);
+      } else if (atual && podeEditar) {
+        const achado = ATALHOS_STATUS.find(([st, t]) => t === e.key && STATUS_DO_TIPO[atual.tipo].includes(st));
         if (achado) {
           e.preventDefault();
           const [status] = achado;
@@ -148,7 +149,7 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
     }
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [filtradas, selecionado, atual, filtros.visao, aoMudar, aoErro, setSelecionado]);
+  }, [filtradas, selecionado, atual, filtros.visao, aoMudar, aoErro, setSelecionado, podeEditar]);
 
   const f = (v: Partial<FiltrosTriagem>) => setFiltros({ ...filtros, ...v });
   const contagem = (v: Visao) =>
@@ -174,13 +175,6 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
             value={filtros.texto}
             onChange={(e) => f({ texto: e.target.value })}
           />
-          <div className="situacoes" role="group" aria-label="Situação">
-            {SITUACOES.map(([v, rotulo]) => (
-              <button key={v} aria-pressed={filtros.visao === v} className={filtros.visao === v ? "ligada" : ""} onClick={() => f({ visao: v })}>
-                {rotulo} <span>{contagem(v)}</span>
-              </button>
-            ))}
-          </div>
           <div className="filtros-linha">
             <div className="chips" role="group" aria-label="Tipo">
               {(["edital", "premio", "sinal"] as Tipo[]).map((t) => (
@@ -219,8 +213,18 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
         </div>
 
         <div className="lista-cabeca">
-          <span>
-            {filtradas.length} {filtradas.length === 1 ? "oportunidade" : "oportunidades"}
+          <label>
+            <span className="sr">Situação</span>
+            <select value={filtros.visao} onChange={(e) => f({ visao: e.target.value as Visao })}>
+              {SITUACOES.map(([v, rotulo]) => (
+                <option key={v} value={v}>
+                  {rotulo} ({contagem(v)})
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="lista-total" aria-live="polite">
+            {filtradas.length === contagem(filtros.visao) ? "" : `${filtradas.length} com os filtros`}
           </span>
           <label>
             <span className="sr">Ordenar</span>
@@ -263,13 +267,25 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
                         {o.financiador && <span className="item-fin">{o.financiador}</span>}
                       </span>
                       <span className="item-titulo">{o.titulo}</span>
-                      {(valor || o.status !== "novo" || resp) && (
-                        <span className="item-rodape">
-                          {o.status !== "novo" && <span className={`item-status s-${o.status}`}>{ROTULO_STATUS[o.status]}</span>}
-                          {valor && <span>{valor}</span>}
-                          {resp && <span>{resp}</span>}
-                        </span>
-                      )}
+                      {o.resumo && <span className="item-resumo">{o.resumo}</span>}
+                      {(() => {
+                        const partes = [
+                          valor,
+                          o.tipo !== "sinal" && o.elegiveis.length ? o.elegiveis.map((x) => ROTULO_ELEGIVEL[x] ?? x).join(", ") : null,
+                          o.abrangencia && o.abrangencia !== "indefinida" ? ROTULO_ABRANGENCIA[o.abrangencia] ?? o.abrangencia : null,
+                          o.tipo === "sinal" && o.temas.length ? o.temas.slice(0, 2).map((t) => ROTULO_TEMA[t] ?? t).join(", ") : null,
+                        ].filter(Boolean) as string[];
+                        if (!partes.length && o.status === "novo" && !resp) return null;
+                        return (
+                          <span className="item-rodape">
+                            {o.status !== "novo" && <span className={`item-status s-${o.status}`}>{rotuloStatus(o.tipo, o.status)}</span>}
+                            {partes.map((p) => (
+                              <span key={p}>{p}</span>
+                            ))}
+                            {resp && <span className="item-resp">{resp}</span>}
+                          </span>
+                        );
+                      })()}
                     </span>
                     <span className="item-lado">
                       <span className={`item-prazo ${d !== null && d >= 0 && d <= 14 ? "urgente" : ""}`}>{rel.grande}</span>
@@ -288,9 +304,13 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
         )}
         <p className="dica-teclado">
           <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
-          <span><kbd>a</kbd> avaliando</span>
-          <span><kbd>v</kbd> vamos submeter</span>
-          <span><kbd>d</kbd> descartar</span>
+          {podeEditar && (
+            <>
+              <span><kbd>a</kbd> avaliando</span>
+              <span><kbd>v</kbd> vamos submeter</span>
+              <span><kbd>d</kbd> descartar</span>
+            </>
+          )}
           <span><kbd>Enter</kbd> abrir o site</span>
           <span><kbd>/</kbd> buscar</span>
         </p>
@@ -300,7 +320,7 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
         {atual ? (
           <>
             <button className="voltar-movel" onClick={() => setMostrarDetalheMovel(false)}>Voltar à lista</button>
-            <Detalhe o={atual} membros={membros} aoMudar={aoMudar} aoErro={aoErro} />
+            <Detalhe o={atual} membros={membros} aoMudar={aoMudar} aoErro={aoErro} podeEditar={podeEditar} />
           </>
         ) : (
           <div className="vazio">

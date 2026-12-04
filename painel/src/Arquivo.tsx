@@ -4,6 +4,7 @@ import { mesCurto, quandoFoi } from "./formato";
 import type { Execucao, Oportunidade } from "./tipos";
 
 interface Props {
+  parte: "execucoes" | "calendario";
   itens: Oportunidade[];
   aoErro: (msg: string) => void;
 }
@@ -18,7 +19,7 @@ const ROTULO_EST: Record<string, string> = {
   descartados: "descartados",
 };
 
-export function Arquivo({ itens, aoErro }: Props) {
+export function Arquivo({ parte, itens, aoErro }: Props) {
   const [execucoes, setExecucoes] = useState<Execucao[]>([]);
   const [aberta, setAberta] = useState<number | null>(null);
 
@@ -64,11 +65,9 @@ export function Arquivo({ itens, aoErro }: Props) {
 
   return (
     <div className="arquivo">
-      <header className="pagina-cabeca">
-        <h1>Arquivo</h1>
-        <p className="lede">O histórico do radar. Com o tempo, ele mostra o calendário de cada financiador: muitos abrem chamadas na mesma época todo ano.</p>
-      </header>
 
+      {parte === "calendario" && (<>
+      <p className="lede">Com o tempo, o calendário mostra quando cada financiador costuma abrir chamadas: muitos repetem a época todo ano.</p>
       <dl className="placar">
         <div><dt>Editais e prêmios em 12 meses</dt><dd>{placar.encontradas}</dd></div>
         <div><dt>Sinais em 12 meses</dt><dd>{placar.sinais}</dd></div>
@@ -115,8 +114,10 @@ export function Arquivo({ itens, aoErro }: Props) {
         )}
       </section>
 
+      </>)}
+
+      {parte === "execucoes" && (
       <section className="execucoes">
-        <h2>Execuções diárias</h2>
         {execucoes.length === 0 && <p className="vazio">Nenhuma execução registrada ainda. A primeira roda às 7h17 ou quando alguém disparar o fluxo no GitHub.</p>}
         <ol>
           {execucoes.map((e) => (
@@ -137,6 +138,7 @@ export function Arquivo({ itens, aoErro }: Props) {
           ))}
         </ol>
       </section>
+      )}
     </div>
   );
 }

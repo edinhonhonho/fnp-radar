@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { dataCurta, dominio, nomeCurto, quandoFoi, textoPrazo, textoValor } from "./formato";
 import {
-  ROTULO_ABRANGENCIA, ROTULO_ELEGIVEL, ROTULO_STATUS, ROTULO_TEMA, ROTULO_TIPO,
+  ROTULO_ABRANGENCIA, ROTULO_ELEGIVEL, ROTULO_TEMA, ROTULO_TIPO, STATUS_DO_TIPO, rotuloStatus,
   type Historico, type Membro, type Oportunidade, type Status,
 } from "./tipos";
 
@@ -19,9 +19,10 @@ interface Props {
   membros: Membro[];
   aoMudar: (o: Oportunidade) => void;
   aoErro: (msg: string) => void;
+  podeEditar: boolean;
 }
 
-export function Detalhe({ o, membros, aoMudar, aoErro }: Props) {
+export function Detalhe({ o, membros, aoMudar, aoErro, podeEditar }: Props) {
   const [notas, setNotas] = useState(o.anotacoes ?? "");
   const [hist, setHist] = useState<Historico[]>([]);
 
@@ -35,6 +36,7 @@ export function Detalhe({ o, membros, aoMudar, aoErro }: Props) {
   }, [o.id, o.atualizado_em]);
 
   async function mudar(v: Partial<Oportunidade>) {
+    if (!podeEditar) return;
     try {
       aoMudar(await api.atualizarOportunidade(o.id, v));
     } catch (e) {
@@ -62,18 +64,19 @@ export function Detalhe({ o, membros, aoMudar, aoErro }: Props) {
       </header>
 
       <section className="decisao" aria-label="Decisão da equipe">
-        <div className="status-botoes" role="radiogroup" aria-label="Situação">
-          {ATALHOS_STATUS.map(([st, tecla]) => (
+        <div className={`status-botoes n-${STATUS_DO_TIPO[o.tipo].length}`} role="radiogroup" aria-label="Situação">
+          {ATALHOS_STATUS.filter(([st]) => STATUS_DO_TIPO[o.tipo].includes(st)).map(([st, tecla]) => (
             <button
               key={st}
               role="radio"
               aria-checked={o.status === st}
-              aria-keyshortcuts={tecla}
-              title={`Atalho: ${tecla}`}
+              aria-keyshortcuts={podeEditar ? tecla : undefined}
+              title={podeEditar ? `Atalho: ${tecla}` : "Só admins mudam a situação"}
+              disabled={!podeEditar && o.status !== st}
               className={`status-botao s-${st} ${o.status === st ? "marcado" : ""}`}
               onClick={() => mudar({ status: st })}
             >
-              {ROTULO_STATUS[st]}
+              {rotuloStatus(o.tipo, st)}
             </button>
           ))}
         </div>
@@ -83,7 +86,7 @@ export function Detalhe({ o, membros, aoMudar, aoErro }: Props) {
           </a>
           <label className="responsavel">
             <span>Responsável</span>
-            <select value={o.responsavel ?? ""} onChange={(e) => mudar({ responsavel: e.target.value || null })}>
+            <select disabled={!podeEditar} value={o.responsavel ?? ""} onChange={(e) => mudar({ responsavel: e.target.value || null })}>
               <option value="">Ninguém ainda</option>
               {membros.map((m) => (
                 <option key={m.email} value={m.email}>
@@ -93,6 +96,7 @@ export function Detalhe({ o, membros, aoMudar, aoErro }: Props) {
             </select>
           </label>
         </div>
+        {!podeEditar && <p className="so-leitura">Você vê tudo, mas só admins da equipe mudam situação, responsável e anotações.</p>}
       </section>
 
       <dl className="fatos">
@@ -147,8 +151,9 @@ export function Detalhe({ o, membros, aoMudar, aoErro }: Props) {
         <span>Anotações da equipe</span>
         <textarea
           rows={3}
+          readOnly={!podeEditar}
           value={notas}
-          placeholder="Contatos, documentos pedidos, parceiros possíveis…"
+          placeholder={podeEditar ? "Contatos, documentos pedidos, parceiros possíveis…" : "Sem anotações."}
           onChange={(e) => setNotas(e.target.value)}
           onBlur={() => notas !== (o.anotacoes ?? "") && mudar({ anotacoes: notas || null })}
         />
@@ -162,7 +167,7 @@ export function Detalhe({ o, membros, aoMudar, aoErro }: Props) {
           <ol>
             {hist.map((h) => (
               <li key={h.id}>
-                <strong>{nomeCurto(h.autor)}</strong> {descreverMudanca(h)} <span className="sutil">{quandoFoi(h.em)}</span>
+                <strong>{nomeCurto(h.autor)}</strong> {descreverMudanca(h, o.tipo)} <span className="sutil">{quandoFoi(h.em)}</span>
               </li>
             ))}
           </ol>
@@ -172,8 +177,8 @@ export function Detalhe({ o, membros, aoMudar, aoErro }: Props) {
   );
 }
 
-function descreverMudanca(h: Historico): string {
-  if (h.campo === "status") return `mudou para ${ROTULO_STATUS[h.para as Status] ?? h.para}`;
+function descreverMudanca(h: Historico, tipo: Oportunidade["tipo"]): string {
+  if (h.campo === "status") return `mudou para ${h.para ? rotuloStatus(tipo, h.para as Status) : "—"}`;
   if (h.campo === "responsavel") return h.para ? `passou para ${nomeCurto(h.para)}` : "tirou o responsável";
   if (h.campo === "anotacoes") return "editou as anotações";
   if (h.campo === "prazo") return `prazo ajustado para ${h.para ?? "—"}`;

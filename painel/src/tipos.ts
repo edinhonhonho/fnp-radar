@@ -132,3 +132,21 @@ export const ROTULO_ABRANGENCIA: Record<string, string> = {
   outro_pais: "Outro país",
   indefinida: "Abrangência não informada",
 };
+
+// Sinais não têm chamada para submeter: a equipe só decide se vale acompanhar.
+// Usam os mesmos valores no banco, com nomes próprios.
+export const STATUS_DO_TIPO: Record<Tipo, Status[]> = {
+  edital: ["novo", "avaliando", "vai_submeter", "submetido", "descartado"],
+  premio: ["novo", "avaliando", "vai_submeter", "submetido", "descartado"],
+  sinal: ["novo", "avaliando", "descartado"],
+};
+
+const ROTULO_STATUS_SINAL: Partial<Record<Status, string>> = {
+  novo: "Novo",
+  avaliando: "Acompanhando",
+  descartado: "Sem interesse",
+};
+
+export function rotuloStatus(tipo: Tipo, status: Status): string {
+  return (tipo === "sinal" && ROTULO_STATUS_SINAL[status]) || ROTULO_STATUS[status];
+}
