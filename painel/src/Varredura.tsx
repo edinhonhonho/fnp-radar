@@ -17,6 +17,9 @@ interface Props {
   aoAbrir: (o: Oportunidade) => void;
   selecionado?: number | null;
   rodape?: ReactNode;
+  cabeca?: ReactNode;
+  foco?: number | null;
+  aoFocar?: (id: number | null) => void;
 }
 
 interface Ponto {
@@ -37,8 +40,13 @@ function hash(s: string): number {
   return (h >>> 0) / 4294967295;
 }
 
-export function Varredura({ itens, horizonte, aoAbrir, selecionado, rodape }: Props) {
-  const [foco, setFoco] = useState<number | null>(null);
+export function Varredura({ itens, horizonte, aoAbrir, selecionado, rodape, foco: focoFora, aoFocar, cabeca }: Props) {
+  const [focoDentro, setFocoDentro] = useState<number | null>(null);
+  const foco = focoFora !== undefined ? focoFora : focoDentro;
+  const setFoco = (id: number | null) => {
+    setFocoDentro(id);
+    aoFocar?.(id);
+  };
 
   const pontos: Ponto[] = useMemo(() => {
     const lista: Ponto[] = [];
@@ -68,6 +76,7 @@ export function Varredura({ itens, horizonte, aoAbrir, selecionado, rodape }: Pr
 
   return (
     <figure className="varredura">
+      {cabeca}
       <div className="escopo">
         <div className="feixe" style={{ animationDuration: `${VOLTA_S}s` }} aria-hidden />
         <svg viewBox={`0 0 ${TAM} ${TAM}`} role="group" aria-label={`Radar de prazos: ${comPrazo} oportunidades com prazo nos próximos ${horizonte} dias`}>
@@ -146,7 +155,7 @@ export function Varredura({ itens, horizonte, aoAbrir, selecionado, rodape }: Pr
           </>
         ) : (
           <span className="leitura-dica">
-            Passe o mouse ou use Tab nos pontos. Quanto mais perto do centro, mais perto do prazo. O mesmo financiador aparece sempre na mesma direção.
+            Quanto mais perto do centro, mais perto do prazo. Cada financiador fica sempre na mesma direção.
           </span>
         )}
       </figcaption>

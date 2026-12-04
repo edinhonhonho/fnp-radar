@@ -25,7 +25,7 @@ const ABERTAS: Status[] = ["novo", "avaliando", "vai_submeter"];
 
 const SITUACOES: Array<[Visao, string]> = [
   ["abertas", "Em aberto"],
-  ["novo", "Novas"],
+  ["novo", "Sem decisão"],
   ["avaliando", "Avaliando ou acompanhando"],
   ["vai_submeter", "Vamos submeter"],
   ["submetido", "Submetidas"],

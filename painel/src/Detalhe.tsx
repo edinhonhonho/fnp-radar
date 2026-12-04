@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { dataCurta, dominio, nomeCurto, quandoFoi, textoPrazo, textoValor } from "./formato";
 import {
-  ROTULO_ABRANGENCIA, ROTULO_ELEGIVEL, ROTULO_TEMA, ROTULO_TIPO, STATUS_DO_TIPO, rotuloStatus,
+  ROTULO_ABRANGENCIA, ROTULO_ELEGIVEL, ROTULO_TEMA, ROTULO_STATUS, ROTULO_TIPO, rotuloStatus,
   type Historico, type Membro, type Oportunidade, type Status,
 } from "./tipos";
 
@@ -61,42 +61,83 @@ export function Detalhe({ o, membros, aoMudar, aoErro, podeEditar }: Props) {
         </div>
         <h2>{o.titulo}</h2>
         <p className="financiador">{o.financiador ?? "Financiador não identificado"}</p>
+        <a className="abrir-site" href={o.url} target="_blank" rel="noreferrer">
+          <span className="abrir-site-texto">
+            <strong>{o.tipo === "sinal" ? "Ler a notícia no site" : o.tipo === "premio" ? "Ver o prêmio no site" : "Ler o edital no site"}</strong>
+            <small>{dominio(o.url)}</small>
+          </span>
+          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden>
+            <path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-3M11 4h5v5M16 4l-7 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </a>
       </header>
 
-      <section className="decisao" aria-label="Decisão da equipe">
-        <div className={`status-botoes n-${STATUS_DO_TIPO[o.tipo].length}`} role="radiogroup" aria-label="Situação">
-          {ATALHOS_STATUS.filter(([st]) => STATUS_DO_TIPO[o.tipo].includes(st)).map(([st, tecla]) => (
+      <section className="decisao" aria-labelledby={`decisao-${o.id}`}>
+        <div className="decisao-cabeca">
+          <h3 id={`decisao-${o.id}`}>Decisão da equipe</h3>
+          <span className="decisao-estado">
+            {o.status === "novo" ? "Ainda sem decisão" : o.status === "arquivado" ? "Arquivada" : rotuloStatus(o.tipo, o.status)}
+          </span>
+        </div>
+        {o.tipo === "sinal" ? (
+          <div className="escolhas" role="radiogroup" aria-label="Decisão sobre o sinal">
+            {(["avaliando", "descartado"] as Status[]).map((st) => (
+              <button
+                key={st}
+                role="radio"
+                aria-checked={o.status === st}
+                disabled={!podeEditar}
+                className={`escolha s-${st} ${o.status === st ? "marcada" : ""}`}
+                onClick={() => mudar({ status: o.status === st ? "novo" : st })}
+              >
+                {st === "avaliando" ? "Acompanhar" : "Sem interesse"}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="etapas-linha">
+            <ol className={`etapas ${o.status === "descartado" ? "apagadas" : ""}`} aria-label="Andamento">
+              {(["avaliando", "vai_submeter", "submetido"] as Status[]).map((st, i, todos) => {
+                const atual = todos.indexOf(o.status);
+                const estado = atual === i ? "atual" : atual > i ? "feita" : "";
+                return (
+                  <li key={st}>
+                    <button
+                      aria-pressed={atual === i}
+                      disabled={!podeEditar}
+                      title={podeEditar ? (atual === i ? "Clique de novo para desfazer" : undefined) : "Só admins mudam a decisão"}
+                      className={`etapa ${estado}`}
+                      onClick={() => mudar({ status: atual === i ? "novo" : st })}
+                    >
+                      <span className="etapa-marca" aria-hidden>{estado === "feita" ? "✓" : i + 1}</span>
+                      {ROTULO_STATUS[st]}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
             <button
-              key={st}
-              role="radio"
-              aria-checked={o.status === st}
-              aria-keyshortcuts={podeEditar ? tecla : undefined}
-              title={podeEditar ? `Atalho: ${tecla}` : "Só admins mudam a situação"}
-              disabled={!podeEditar && o.status !== st}
-              className={`status-botao s-${st} ${o.status === st ? "marcado" : ""}`}
-              onClick={() => mudar({ status: st })}
+              className={`descartar ${o.status === "descartado" ? "marcado" : ""}`}
+              aria-pressed={o.status === "descartado"}
+              disabled={!podeEditar}
+              onClick={() => mudar({ status: o.status === "descartado" ? "novo" : "descartado" })}
             >
-              {rotuloStatus(o.tipo, st)}
+              {o.status === "descartado" ? "Descartado. Desfazer" : "Descartar"}
             </button>
-          ))}
-        </div>
-        <div className="decisao-linha">
-          <a className="abrir" href={o.url} target="_blank" rel="noreferrer">
-            Abrir em {dominio(o.url)}
-          </a>
-          <label className="responsavel">
-            <span>Responsável</span>
-            <select disabled={!podeEditar} value={o.responsavel ?? ""} onChange={(e) => mudar({ responsavel: e.target.value || null })}>
-              <option value="">Ninguém ainda</option>
-              {membros.map((m) => (
-                <option key={m.email} value={m.email}>
-                  {m.nome || m.email}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {!podeEditar && <p className="so-leitura">Você vê tudo, mas só admins da equipe mudam situação, responsável e anotações.</p>}
+          </div>
+        )}
+        <label className="responsavel">
+          <span>Responsável</span>
+          <select disabled={!podeEditar} value={o.responsavel ?? ""} onChange={(e) => mudar({ responsavel: e.target.value || null })}>
+            <option value="">Ninguém ainda</option>
+            {membros.map((m) => (
+              <option key={m.email} value={m.email}>
+                {m.nome || m.email}
+              </option>
+            ))}
+          </select>
+        </label>
+        {!podeEditar && <p className="so-leitura">Você vê tudo, mas só admins da equipe mudam a decisão, o responsável e as anotações.</p>}
       </section>
 
       <dl className="fatos">

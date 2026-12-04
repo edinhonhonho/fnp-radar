@@ -304,15 +304,6 @@ function Radar(props: {
     [itens, desde],
   );
   const totalNovos = chegaram.length;
-  const proximos = useMemo(
-    () =>
-      naLinha
-        .map((o) => ({ o, d: diasAte(o.prazo) }))
-        .filter((p): p is { o: Oportunidade; d: number } => p.d !== null && p.d >= 0)
-        .sort((a, b) => a.d - b.d)
-        .slice(0, 6),
-    [naLinha],
-  );
   // O radar só desenha editais e prêmios em aberto com prazo dentro do alcance (ou sem data).
   // O resto é contado aqui para ninguém achar que sumiu.
   const fora = useMemo(() => {
@@ -330,39 +321,35 @@ function Radar(props: {
       decididos: itens.filter((o) => !["novo", "avaliando", "vai_submeter", "arquivado"].includes(o.status)).length,
     };
   }, [itens, abertas, naLinha, horizonte]);
-  const noRadar = naLinha.length - fora.encerrados - fora.alem;
+  const noRadarLista = useMemo(
+    () =>
+      naLinha
+        .map((o) => ({ o, d: diasAte(o.prazo) }))
+        .filter(({ d }) => d === null || (d >= 0 && d <= horizonte))
+        .sort((a, b) => (a.d ?? 99999) - (b.d ?? 99999) || b.o.nota - a.o.nota),
+    [naLinha, horizonte],
+  );
+  const noRadar = noRadarLista.length;
+  const [foco, setFoco] = useState<number | null>(null);
   const ultima = execucoes[0];
   const e = ultima?.estatisticas ?? {};
-  const etapas = [
-    { n: e.fontes_ok ?? e.fontes ?? 0, rotulo: "páginas de financiadores lidas" },
-    { n: e.buscas ?? 0, rotulo: "buscas na web" },
-    { n: e.triados ?? 0, rotulo: "textos avaliados pela IA" },
-    { n: e.novas ?? 0, rotulo: "oportunidades novas salvas" },
-  ];
+  const mesa = FUNIL.map((s) => ({ s, n: itens.filter((o) => o.status === s).length }));
+  const totalMesa = mesa.reduce((t, m) => t + m.n, 0) || 1;
 
   return (
     <div className="radar">
       <header className="radar-cabeca">
-        <div>
-          <h1>
-            {totalNovos === 0
-              ? "Nada novo desde a sua última visita"
-              : totalNovos === 1
-                ? "1 achado novo desde a sua última visita"
-                : `${totalNovos} achados novos desde a sua última visita`}
-          </h1>
-          <p className="lede">
-            {naLinha.length} editais e prêmios em aberto.
-            {urgentes > 0 && <> <strong className="urgente">{urgentes === 1 ? "1 fecha" : `${urgentes} fecham`} em até 14 dias.</strong></>}
-          </p>
-        </div>
-        <div className="horizonte" role="radiogroup" aria-label="Alcance do radar">
-          {[60, 120, 180].map((h) => (
-            <button key={h} role="radio" aria-checked={horizonte === h} onClick={() => setHorizonte(h)}>
-              {h} dias
-            </button>
-          ))}
-        </div>
+        <h1>
+          {totalNovos === 0
+            ? "Nada novo desde a sua última visita"
+            : totalNovos === 1
+              ? "1 achado novo desde a sua última visita"
+              : `${totalNovos} achados novos desde a sua última visita`}
+        </h1>
+        <p className="lede">
+          {naLinha.length} editais e prêmios em aberto.
+          {urgentes > 0 && <> <strong className="urgente">{urgentes === 1 ? "1 fecha" : `${urgentes} fecham`} em até 14 dias.</strong></>}
+        </p>
       </header>
 
       <div className="radar-palco">
@@ -371,114 +358,168 @@ function Radar(props: {
           horizonte={horizonte}
           aoAbrir={aoAbrir}
           selecionado={gaveta}
-          rodape={
-            <div className="fora-do-radar">
-              <p>
-                <strong>{noRadar} no radar.</strong>{" "}
-                {fora.sinais + fora.encerrados + fora.alem + fora.decididos === 0 ? "Nada ficou de fora." : "Fora dele:"}
-              </p>
-              <ul>
-                {fora.sinais > 0 && (
-                  <li>
-                    {fora.sinais} {fora.sinais === 1 ? "sinal, que não tem prazo" : "sinais, que não têm prazo"}. <a href="#sinais">Ver sinais</a>
-                  </li>
-                )}
-                {fora.alem > 0 && (
-                  <li>
-                    {fora.alem} {fora.alem === 1 ? "fecha" : "fecham"} depois de {horizonte} dias.{" "}
-                    {horizonte < 180 && <button onClick={() => setHorizonte(180)}>Ampliar para 180 dias</button>}
-                  </li>
-                )}
-                {fora.encerrados > 0 && (
-                  <li>
-                    {fora.encerrados} com prazo já encerrado. <button onClick={() => irParaTriagem("novo")}>Revisar na Triagem</button>
-                  </li>
-                )}
-                {fora.decididos > 0 && (
-                  <li>
-                    {fora.decididos} já {fora.decididos === 1 ? "decidido" : "decididos"} pela equipe (submetidos ou descartados).
-                  </li>
-                )}
-              </ul>
+          foco={foco}
+          aoFocar={setFoco}
+          cabeca={
+            <div className="varredura-topo">
+              <span>Alcance do radar</span>
+              <div className="horizonte" role="radiogroup" aria-label="Alcance do radar">
+                {[60, 120, 180].map((h) => (
+                  <button key={h} role="radio" aria-checked={horizonte === h} onClick={() => setHorizonte(h)}>
+                    {h} dias
+                  </button>
+                ))}
+              </div>
             </div>
+          }
+          rodape={
+            (fora.sinais > 0 || fora.alem > 0 || fora.encerrados > 0) && (
+              <p className="fora-do-radar">
+                Fora do radar:{" "}
+                {[
+                  fora.sinais > 0 && (
+                    <span key="s">
+                      {fora.sinais} {fora.sinais === 1 ? "sinal" : "sinais"} sem prazo (<a href="#sinais">ver</a>)
+                    </span>
+                  ),
+                  fora.alem > 0 && (
+                    <span key="a">
+                      {fora.alem} depois de {horizonte} dias
+                      {horizonte < 180 && <> (<button onClick={() => setHorizonte(180)}>ampliar</button>)</>}
+                    </span>
+                  ),
+                  fora.encerrados > 0 && <span key="e">{fora.encerrados} com prazo encerrado</span>,
+                ]
+                  .filter(Boolean)
+                  .map((x, i, arr) => (
+                    <span key={i}>
+                      {x}
+                      {i < arr.length - 1 ? ", " : "."}
+                    </span>
+                  ))}
+              </p>
+            )
           }
         />
 
-        <aside className="agente">
-          <section className={`esteira exec-${ultima?.status ?? "nenhuma"}`} aria-label="Última varredura do agente">
-            <h2>
-              <span className="agente-luz" aria-hidden />
-              {ultima ? `Última varredura ${quandoFoi(ultima.iniciado_em)}` : "O agente ainda não rodou"}
-            </h2>
-            <ol>
-              {etapas.map((et) => (
-                <li key={et.rotulo}>
-                  <span className="esteira-num">{et.n}</span>
-                  <span className="esteira-rotulo">{et.rotulo}</span>
-                </li>
-              ))}
-            </ol>
-            <p className="esteira-pe">
-              {ultima && ultima.status !== "ok" && <><strong className="urgente">Rodou com falhas.</strong> Veja o registro no Arquivo. </>}
-              Próxima varredura {proximaExecucao()}, às 7h17.
-            </p>
-          </section>
-
-          <section className="mesa">
-            <h2>Na mesa da equipe</h2>
-            <ol className="funil">
-              {FUNIL.map((s) => (
-                <li key={s}>
-                  <button onClick={() => irParaTriagem(s)}>
-                    <span className="funil-num">{itens.filter((o) => o.status === s).length}</span>
-                    <span className="funil-nome">{ROTULO_STATUS[s]}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </section>
-        </aside>
-      </div>
-
-      <div className="radar-baixo">
-        <section className="chegaram">
-          <h2>Achados desde sua última visita</h2>
-          {chegaram.length === 0 ? (
-            <p className="vazio">Nada novo desde {dataCurta(new Date(desde).toISOString())}. O agente roda todo dia às 7h17.</p>
+        <section className="na-mira" aria-labelledby="na-mira-titulo">
+          <header>
+            <h2 id="na-mira-titulo">No radar</h2>
+            <p>{noRadar === 1 ? "1 edital ou prêmio" : `${noRadar} editais e prêmios`}, do prazo mais perto ao mais longe</p>
+          </header>
+          {noRadarLista.length === 0 ? (
+            <p className="vazio">Nada com prazo nos próximos {horizonte} dias.</p>
           ) : (
             <ol>
-              {chegaram.slice(0, 6).map((o) => (
+              {noRadarLista.map(({ o, d }) => (
                 <li key={o.id}>
-                  <button className={`chegou tipo-${o.tipo}`} onClick={() => aoAbrir(o)}>
-                    <span className={`etiqueta tipo-${o.tipo}`}>{ROTULO_TIPO[o.tipo]}</span>
-                    <span className="chegou-titulo">{o.titulo}</span>
-                    <span className="chegou-meta">
-                      {[o.financiador, o.prazo && `prazo ${dataCurta(o.prazo)}`, textoValor(o)].filter(Boolean).join(", ")}
+                  <button
+                    className={`mira tipo-${o.tipo} ${foco === o.id ? "acesa" : ""} ${d !== null && d <= 14 ? "perto" : ""}`}
+                    onMouseEnter={() => setFoco(o.id)}
+                    onMouseLeave={() => setFoco(null)}
+                    onFocus={() => setFoco(o.id)}
+                    onBlur={() => setFoco(null)}
+                    onClick={() => aoAbrir(o)}
+                  >
+                    <span className="mira-dias">
+                      {d === null ? (
+                        <small>sem data</small>
+                      ) : d === 0 ? (
+                        <strong>hoje</strong>
+                      ) : (
+                        <>
+                          <strong>{d}</strong>
+                          <small>{d === 1 ? "dia" : "dias"}</small>
+                        </>
+                      )}
                     </span>
-                    <span className="chegou-nota" aria-label={`nota ${o.nota} de 5`}>{o.nota}</span>
+                    <span className="mira-texto">
+                      <span className="mira-quem">
+                        <span className="mira-tipo">{ROTULO_TIPO[o.tipo]}</span>
+                        {o.financiador && <span>{o.financiador}</span>}
+                      </span>
+                      <span className="mira-titulo">{o.titulo}</span>
+                    </span>
+                    <span className="mira-nota" aria-label={`Nota ${o.nota} de 5`}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <i key={n} className={n <= o.nota ? "cheia" : ""} />
+                      ))}
+                    </span>
                   </button>
                 </li>
               ))}
             </ol>
           )}
         </section>
-        <section className="proximos">
-          <h2>Prazos mais próximos</h2>
-          {proximos.length === 0 ? (
-            <p className="vazio">Nenhum prazo informado nas oportunidades abertas.</p>
-          ) : (
-            <ol>
-              {proximos.map(({ o, d }) => (
+      </div>
+
+      <section className="novidades" aria-labelledby="novidades-titulo">
+        <header>
+          <h2 id="novidades-titulo">Novidades desde a sua última visita</h2>
+          {chegaram.length > 6 && <button className="botao-texto" onClick={() => irParaTriagem("novo")}>Ver as {chegaram.length} na Triagem</button>}
+        </header>
+        {chegaram.length === 0 ? (
+          <p className="vazio">Nada novo desde {dataCurta(new Date(desde).toISOString())}. O robô roda todo dia às 7h17.</p>
+        ) : (
+          <ol className="cartoes">
+            {chegaram.slice(0, 6).map((o) => {
+              const d = diasAte(o.prazo);
+              return (
                 <li key={o.id}>
-                  <button className={`proximo tipo-${o.tipo} ${d <= 14 ? "perto" : ""}`} onClick={() => aoAbrir(o)}>
-                    <span className="proximo-dias"><strong>{d}</strong> {d === 1 ? "dia" : "dias"}</span>
-                    <span className="proximo-titulo">{o.titulo}</span>
-                    <span className="proximo-meta">{o.financiador ?? ROTULO_TIPO[o.tipo]}, {dataCurta(o.prazo)}</span>
+                  <button className={`cartao tipo-${o.tipo}`} onClick={() => aoAbrir(o)}>
+                    <span className="cartao-topo">
+                      <span className="cartao-tipo">{ROTULO_TIPO[o.tipo]}</span>
+                      <span className="mira-nota" aria-label={`Nota ${o.nota} de 5`}>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <i key={n} className={n <= o.nota ? "cheia" : ""} />
+                        ))}
+                      </span>
+                    </span>
+                    <span className="cartao-titulo">{o.titulo}</span>
+                    {o.resumo && <span className="cartao-resumo">{o.resumo}</span>}
+                    <span className="cartao-pe">
+                      {o.financiador && <span>{o.financiador}</span>}
+                      {d !== null && d >= 0 && <span className={d <= 14 ? "urgente" : ""}>fecha em {d === 0 ? "hoje" : `${d} ${d === 1 ? "dia" : "dias"}`}</span>}
+                      {textoValor(o) && <span>{textoValor(o)}</span>}
+                    </span>
                   </button>
                 </li>
-              ))}
-            </ol>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+
+      <div className="radar-rodape">
+        <section className="mesa" aria-labelledby="mesa-titulo">
+          <h2 id="mesa-titulo">Situação da equipe</h2>
+          <div className="mesa-barra" aria-hidden>
+            {mesa.map(({ s, n }) => n > 0 && <span key={s} className={`s-${s}`} style={{ flexGrow: n / totalMesa }} />)}
+          </div>
+          <ul className="mesa-legenda">
+            {mesa.map(({ s, n }) => (
+              <li key={s}>
+                <button onClick={() => irParaTriagem(s)}>
+                  <i className={`s-${s}`} />
+                  <strong>{n}</strong> {s === "novo" ? "sem decisão" : ROTULO_STATUS[s].toLowerCase()}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className={`robo exec-${ultima?.status ?? "nenhuma"}`} aria-labelledby="robo-titulo">
+          <h2 id="robo-titulo">
+            <span className="agente-luz" aria-hidden />
+            {ultima ? `Robô rodou ${quandoFoi(ultima.iniciado_em)}` : "O robô ainda não rodou"}
+          </h2>
+          {ultima && (
+            <p>
+              Leu {e.fontes_ok ?? e.fontes ?? 0} páginas, fez {e.buscas ?? 0} buscas, avaliou {e.triados ?? 0} textos com a IA e guardou{" "}
+              <strong>{e.novas ?? 0} {(e.novas ?? 0) === 1 ? "oportunidade nova" : "oportunidades novas"}</strong>.
+              {ultima.status !== "ok" && <> <strong className="urgente">Algumas fontes falharam.</strong> <a href="#config/execucoes">Ver o registro</a></>}
+            </p>
           )}
+          <p className="robo-proxima">Próxima rodada {proximaExecucao()}, às 7h17.</p>
         </section>
       </div>
     </div>

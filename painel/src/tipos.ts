@@ -90,7 +90,7 @@ export interface Historico {
 export const ROTULO_TIPO: Record<Tipo, string> = { edital: "Edital", premio: "Prêmio", sinal: "Sinal" };
 
 export const ROTULO_STATUS: Record<Status, string> = {
-  novo: "Novo",
+  novo: "Sem decisão",
   avaliando: "Avaliando",
   vai_submeter: "Vamos submeter",
   submetido: "Submetido",
@@ -142,7 +142,7 @@ export const STATUS_DO_TIPO: Record<Tipo, Status[]> = {
 };
 
 const ROTULO_STATUS_SINAL: Partial<Record<Status, string>> = {
-  novo: "Novo",
+  novo: "Sem decisão",
   avaliando: "Acompanhando",
   descartado: "Sem interesse",
 };
