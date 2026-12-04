@@ -101,3 +101,31 @@ insert into public.fontes (nome, url, tipo, secao, observacao, criado_por) value
   ('Ministério das Cidades — Notícias', 'https://www.gov.br/cidades/pt-br/assuntos/noticias-1', 'pagina', 'atualidade', 'Endereço não verificado.', 'seed'),
   ('Ministério dos Transportes — Notícias', 'https://www.gov.br/transportes/pt-br/assuntos/noticias', 'pagina', 'atualidade', 'Endereço não verificado. Inclui Senatran.', 'seed')
 on conflict (url) do nothing;
+
+-- Régua da Atualidade: o texto que a IA lê antes de selecionar e dar nota às notícias.
+-- A equipe edita em Configurações > Atualidade > Régua de avaliação. Rodar de novo não apaga o que foi editado.
+alter table public.perfil add column if not exists texto_atualidade text;
+update public.perfil set texto_atualidade = $regua$Somos a equipe de mobilidade da Frente Nacional de Prefeitas e Prefeitos (FNP). Acompanhamos políticas de mobilidade urbana e segurança viária no Brasil com olhar para os municípios: o que muda para as prefeituras, o que elas estão fazendo e o que pode virar regra ou dinheiro para elas.
+
+O que entra (relevante):
+- Transporte público, trânsito e segurança viária.
+- Mobilidade a pé e de bicicleta, eletromobilidade, logística urbana.
+- Políticas urbanas ligadas a deslocamento.
+
+O que fica de fora (não relevante):
+- Acidente isolado contado como notícia policial, sem dado agregado, política pública ou debate.
+- Mercado de carros, corridas e aviação.
+- Chamadas de financiamento com inscrição aberta (essas vão para a seção Oportunidades).
+- Conteúdo publicitário.
+- Notícias de fora do Brasil sem lição clara para cidades brasileiras.
+
+Nota de 0 a 5 (prioridade de leitura):
+5 = ler hoje: muda regra, prazo ou dinheiro para municípios em todo o país (lei aprovada, resolução do Contran, programa federal com recursos, decisão judicial com efeito nacional, projeto de lei avançando com impacto direto).
+4 = ler esta semana: política relevante em capital ou grande cidade que serve de referência, dado nacional novo, projeto de lei com efeito para municípios ainda no começo, debate federal que pode virar regra.
+3 = vale conhecer: ação municipal ou estadual concreta, com resultado ou decisão.
+2 = só se o assunto interessar: obra ou anúncio local pequeno, notícia repetida sem fato novo.
+0-1 = periférico.
+Pese mais o que afeta muitos municípios, o que tem prazo e o que traz número ou decisão. Pese menos anúncio sem data.
+
+Por que ler: diga em uma frase o que a equipe ganha lendo (ex.: "Muda o limite de velocidade padrão que as prefeituras sinalizam").$regua$
+where id = 1 and texto_atualidade is null;

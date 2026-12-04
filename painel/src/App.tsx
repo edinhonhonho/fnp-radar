@@ -580,7 +580,14 @@ function Radar(props: {
               Leu {e.fontes_ok ?? e.fontes ?? 0} páginas, fez {e.buscas ?? 0} buscas, avaliou {e.triados ?? 0} textos com a IA e guardou{" "}
               <strong>{e.novas ?? 0} {(e.novas ?? 0) === 1 ? "achado novo" : "achados novos"}</strong> entre editais, prêmios e sinais
               {e.atualidade_novas !== undefined && <>, além de <a href="#atualidade">{e.atualidade_novas} {e.atualidade_novas === 1 ? "notícia" : "notícias"}</a></>}.
-              {ultima.status !== "ok" && <> <strong className="urgente">Algumas fontes falharam.</strong> <a href="#config/execucoes">Ver o registro</a></>}
+              {ultima.status !== "ok" && (() => {
+                const falhou = Math.max(0, (e.fontes ?? 0) - (e.fontes_ok ?? e.fontes ?? 0));
+                return falhou > 0 ? (
+                  <> <strong className="urgente">{falhou === 1 ? "1 página não abriu" : `${falhou} páginas não abriram`}</strong>; as outras foram lidas normalmente. <a href="#config/paginas">Ver quais e o que fazer</a></>
+                ) : (
+                  <> <strong className="urgente">Uma parte da rodada deu erro</strong>; o resto foi guardado. <a href="#config/execucoes">Ver o registro</a></>
+                );
+              })()}
             </p>
           )}
           <p className="robo-proxima">Próxima rodada {proximaExecucao()}, às 7h17.</p>

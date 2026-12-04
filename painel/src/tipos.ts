@@ -61,6 +61,8 @@ export interface Perfil {
   texto: string;
   nota_minima_resumo: number;
   palavras_extras: string[];
+  /** Régua da Atualidade; ausente enquanto atualidade.sql não for rodado de novo. */
+  texto_atualidade?: string | null;
   atualizado_em: string;
   atualizado_por: string | null;
 }

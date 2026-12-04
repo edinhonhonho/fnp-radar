@@ -330,3 +330,17 @@ def test_atualidade_le_sites_monitorados():
     assert not any("cursinhos" in p for p in prompts)  # o item fora do tema nem chega à IA
     senado = next(f for f in banco.t["fontes"] if f["id"] == 1)
     assert senado["ultimo_status"].startswith("ok") and "https://senado.leg.br/n/2" in senado["snapshot_links"]
+
+
+def test_regua_da_atualidade_vai_para_o_prompt(monkeypatch):
+    from types import SimpleNamespace
+    from radar import atualidade
+
+    vistos = []
+    monkeypatch.setattr(atualidade, "chamar_llm", lambda c, u, k, m, prompt: vistos.append(prompt) or {"itens": []})
+    cfg = SimpleNamespace(llm_base_url="", llm_key="", modelo_triagem="m")
+    lote = [{"id": "1", "url": "https://x.org/a", "titulo": "Ônibus", "texto": "t"}]
+    atualidade.classificar_lote(None, cfg, lote, "2026-12-04", "Só quero notícias de Brasília.")
+    atualidade.classificar_lote(None, cfg, lote, "2026-12-04", "  ")
+    assert "Só quero notícias de Brasília." in vistos[0]
+    assert "Frente Nacional de Prefeitas e Prefeitos" in vistos[1]

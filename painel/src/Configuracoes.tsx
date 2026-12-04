@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
+import { api } from "./api";
 import { Arquivo } from "./Arquivo";
+import { quandoFoi } from "./formato";
 import { Fontes, type AbaFontes } from "./Fontes";
 import type { Oportunidade } from "./tipos";
 
@@ -24,7 +27,7 @@ const GRUPOS: Array<{ nome: string; itens: Item[] }> = [
     itens: [
       { id: "noticias-sites", rotulo: "Sites monitorados", texto: "Agências, jornais e sites de governo que o robô lê todo dia. Só entram as notícias que falam de mobilidade e trânsito." },
       { id: "noticias-buscas", rotulo: "Buscas diárias", texto: "Pesquisas no Google Notícias e nos projetos de lei da Câmara dos Deputados, repetidas todo dia." },
-      { id: "noticias-criterios", rotulo: "Como a IA seleciona", texto: "O que faz uma notícia entrar, como ela é classificada e o que define a nota." },
+      { id: "noticias-criterios", rotulo: "Régua de avaliação", texto: "O texto que a IA lê antes de decidir se uma notícia entra, que nota ela recebe e por que vale ler." },
     ],
   },
   {
@@ -87,7 +90,10 @@ export function Configuracoes({ secao, irPara, podeEditar, eu, itens, aoErro, ao
         {atual.id === "execucoes" || atual.id === "calendario" ? (
           <Arquivo parte={atual.id} itens={itens} aoErro={aoErro} />
         ) : atual.id === "noticias-criterios" ? (
-          <Criterios />
+          <>
+            <ReguaAtualidade podeEditar={podeEditar} eu={eu} aoErro={aoErro} aoAviso={aoAviso} />
+            <Criterios />
+          </>
         ) : atual.id === "noticias-sites" ? (
           <Fontes key="ns" aba="paginas" secao="atualidade" {...comum} />
         ) : atual.id === "noticias-buscas" ? (
@@ -100,12 +106,90 @@ export function Configuracoes({ secao, irPara, podeEditar, eu, itens, aoErro, ao
   );
 }
 
+interface ReguaProps {
+  podeEditar: boolean;
+  eu: string;
+  aoErro: (msg: string) => void;
+  aoAviso: (msg: string) => void;
+}
+
+function ReguaAtualidade({ podeEditar, eu, aoErro, aoAviso }: ReguaProps) {
+  const [texto, setTexto] = useState<string | null>(null);
+  const [salvo, setSalvo] = useState("");
+  const [mudanca, setMudanca] = useState<{ em: string; por: string | null } | null>(null);
+  const [semColuna, setSemColuna] = useState(false);
+
+  useEffect(() => {
+    api
+      .perfil()
+      .then((p) => {
+        if (!p || p.texto_atualidade === undefined) {
+          setSemColuna(true);
+          return;
+        }
+        setTexto(p.texto_atualidade ?? "");
+        setSalvo(p.texto_atualidade ?? "");
+        setMudanca({ em: p.atualizado_em, por: p.atualizado_por });
+      })
+      .catch((e) => aoErro((e as Error).message));
+    // Carrega uma vez: recarregar apagaria o que está sendo digitado.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function salvar() {
+    if (texto === null) return;
+    try {
+      await api.salvarPerfil({ texto_atualidade: texto }, eu);
+      setSalvo(texto);
+      setMudanca({ em: new Date().toISOString(), por: eu });
+      aoAviso("Régua da Atualidade salva. Vale a partir da próxima rodada do robô.");
+    } catch (e) {
+      aoErro((e as Error).message);
+    }
+  }
+
+  if (semColuna) {
+    return (
+      <div className="vazio">
+        <p>
+          Para editar a régua, um admin precisa rodar de novo o arquivo <code>supabase/atualidade.sql</code> no SQL Editor do Supabase.
+          Até lá, o robô usa a régua padrão.
+        </p>
+      </div>
+    );
+  }
+  if (texto === null) return <p className="sutil">Carregando…</p>;
+  return (
+    <div className="regua">
+      <textarea rows={22} readOnly={!podeEditar} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Régua da Atualidade" />
+      <div className="acoes">
+        {podeEditar && (
+          <button className="botao" onClick={salvar} disabled={texto === salvo}>
+            Salvar régua
+          </button>
+        )}
+        {mudanca && (
+          <span className="sutil">
+            Última mudança {quandoFoi(mudanca.em)}
+            {mudanca.por ? ` por ${mudanca.por.split("@")[0]}` : ""}
+          </span>
+        )}
+      </div>
+      <p className="ajuda">
+        Escreva como explicaria a um estagiário novo: quem é a equipe, o que interessa, o que não interessa e o que vale nota 5. Se apagar
+        tudo, o robô volta a usar a régua padrão.
+      </p>
+    </div>
+  );
+}
+
 // Resumo, em português simples, das regras que o robô passa à IA (pipeline/radar/atualidade.py).
 function Criterios() {
   return (
     <div className="criterios">
+      <h2 className="criterios-titulo">O que não muda com a régua</h2>
       <section>
-        <h3>1. De onde vêm as notícias</h3>
+        <h3>Antes da régua: de onde vêm as notícias</h3>
         <p>
           Todo dia às 7h17 o robô lê os <a href="#config/noticias-sites">sites monitorados</a> e repete as{" "}
           <a href="#config/noticias-buscas">buscas diárias</a>: Google Notícias da última semana (inclusive só em sites <code>gov.br</code>) e
@@ -113,7 +197,7 @@ function Criterios() {
         </p>
       </section>
       <section>
-        <h3>2. Filtro antes da IA</h3>
+        <h3>Antes da régua: filtro por palavras</h3>
         <p>
           Só seguem os textos que citam palavras de mobilidade e trânsito, como ônibus, metrô, BRT, ciclovia, calçada, pedestre, tarifa,
           velocidade, sinistro, Detran, Contran ou Senatran. Links já avaliados em outro dia não voltam. A mesma notícia publicada em vários
@@ -122,29 +206,7 @@ function Criterios() {
         </p>
       </section>
       <section>
-        <h3>3. O que entra</h3>
-        <div className="criterios-duas">
-          <div>
-            <h4>Entra</h4>
-            <ul>
-              <li>Transporte público, trânsito e segurança viária</li>
-              <li>Mobilidade a pé e de bicicleta, eletromobilidade, logística urbana</li>
-              <li>Políticas urbanas ligadas a deslocamento</li>
-            </ul>
-          </div>
-          <div>
-            <h4>Fica de fora</h4>
-            <ul>
-              <li>Acidente isolado contado como notícia policial, sem dado, política ou debate</li>
-              <li>Mercado de carros, corridas e aviação</li>
-              <li>Chamadas de financiamento com inscrição aberta (vão para Oportunidades)</li>
-              <li>Publicidade e notícias de fora do Brasil sem lição clara para cidades brasileiras</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-      <section>
-        <h3>4. Como é classificada</h3>
+        <h3>Depois da régua: classificação fixa</h3>
         <dl className="criterios-lista">
           <div>
             <dt>Esfera</dt>
@@ -166,11 +228,8 @@ function Criterios() {
             </dd>
           </div>
           <div>
-            <dt>Nota de 0 a 5</dt>
-            <dd>
-              5 muda regra ou dinheiro para municípios em todo o país; 4 é política relevante em capital ou grande cidade, ou dado nacional
-              novo; 3 é ação municipal ou estadual que vale conhecer; 2 é menor. Notícias com nota abaixo de 2 não são guardadas.
-            </dd>
+            <dt>Corte</dt>
+            <dd>Notícias que a IA marca como fora do assunto ou com nota abaixo de 2 não são guardadas.</dd>
           </div>
         </dl>
       </section>

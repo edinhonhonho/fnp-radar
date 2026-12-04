@@ -26,6 +26,20 @@ function saude(f: Fonte): { classe: string; texto: string } {
   return { classe: "boa", texto: "Funcionando" };
 }
 
+/** Traduz o erro técnico gravado pelo robô no que aconteceu e no que fazer. */
+export function explicarFalha(status: string | null): string {
+  const t = status ?? "";
+  const http = t.match(/HTTP (\d{3})/);
+  const cod = http ? Number(http[1]) : 0;
+  if (cod === 404 || cod === 410) return "O endereço não existe mais. Abra o site, ache a página nova e troque o endereço.";
+  if (cod === 401 || cod === 403 || cod === 429) return "O site bloqueou o robô. Tente o feed RSS do mesmo site ou outra página dele.";
+  if (cod >= 500) return "O site estava fora do ar. Costuma voltar sozinho em um ou dois dias.";
+  if (/Timeout|ConnectError|ConnectTimeout|ReadTimeout|RemoteProtocol/i.test(t)) return "O site não respondeu a tempo. Costuma voltar sozinho.";
+  if (/sem links legíveis/i.test(t)) return "A página abriu, mas não tinha links que o robô consiga ler (ela deve montar o conteúdo com JavaScript). Tente o feed RSS ou outra página do site.";
+  if (/feed|xml|parse/i.test(t)) return "O endereço não devolveu um feed válido. Confira se ele termina em /feed, /rss ou .xml.";
+  return t ? `Erro técnico: ${t}` : "Sem detalhe do erro.";
+}
+
 const FONTE_VAZIA = { nome: "", url: "", tipo: "pagina" as Fonte["tipo"], financiador: "", observacao: "" };
 const FONTE_VAZIA_NOTICIAS = { ...FONTE_VAZIA, tipo: "rss" as Fonte["tipo"] };
 
@@ -132,12 +146,33 @@ export function Fontes({ aba, secao = "oportunidades", podeEditar, eu, aoErro, a
     }
   }
 
-  const problemas = fontes.filter((f) => f.ativo && f.falhas_seguidas > 0).length;
+  const ativas = fontes.filter((f) => f.ativo);
+  const falhas = ativas.filter((f) => f.falhas_seguidas > 0).sort((a, b) => b.falhas_seguidas - a.falhas_seguidas);
 
   return (
     <div className="fontes">
-      {problemas > 0 && aba === "paginas" && (
-        <p className="erro">{problemas === 1 ? "1 fonte falhou" : `${problemas} fontes falharam`} na última verificação.</p>
+      {falhas.length > 0 && aba === "paginas" && (
+        <section className="aviso-falhas" aria-labelledby="falhas-titulo">
+          <h2 id="falhas-titulo">
+            {falhas.length === 1 ? "1 fonte não abriu" : `${falhas.length} fontes não abriram`} na última verificação
+            <span> de {ativas.length} ativas</span>
+          </h2>
+          <ul>
+            {falhas.map((f) => (
+              <li key={f.id}>
+                <strong>{f.nome}</strong>
+                <span className={f.falhas_seguidas >= 3 ? "falha-dias ruim" : "falha-dias"}>
+                  {f.falhas_seguidas === 1 ? "falhou hoje" : `${f.falhas_seguidas} dias seguidos`}
+                </span>
+                <p>{explicarFalha(f.ultimo_status)}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="aviso-falhas-pe">
+            O robô tenta de novo todo dia e as outras fontes seguem funcionando. Se a mesma fonte falhar três dias seguidos, vale corrigir o
+            endereço ou pausar a fonte.
+          </p>
+        </section>
       )}
 
       {aba === "paginas" && (
@@ -186,6 +221,14 @@ export function Fontes({ aba, secao = "oportunidades", podeEditar, eu, aoErro, a
               <button className="botao" type="submit">{form.id ? "Salvar fonte" : "Adicionar fonte"}</button>
               {form.id && <button type="button" className="botao-texto" onClick={() => setForm(vazia)}>Cancelar edição</button>}
             </div>
+            {form.tipo === "rss" && (
+              <p className="ajuda ajuda-rss">
+                <strong>O que é um feed RSS:</strong> um endereço que o site mantém só com a lista das publicações mais recentes (título,
+                link, data e resumo), sem menus nem propaganda. O robô lê esse endereço sem erro e sem depender do visual da página. Costuma
+                terminar em <code>/feed</code>, <code>/rss</code> ou <code>.xml</code>; procure o ícone laranja de RSS ou a palavra “RSS”
+                no rodapé do site.
+              </p>
+            )}
             <p className="ajuda">
               {noticias
                 ? "Dica: prefira o feed RSS do veículo (em sites WordPress, costuma ser o endereço do site seguido de /feed/). Em páginas de notícias, o robô compara os links de hoje com os de ontem e fica só com os títulos que falam de mobilidade e trânsito."
@@ -216,7 +259,7 @@ export function Fontes({ aba, secao = "oportunidades", podeEditar, eu, aoErro, a
                     </td>
                     <td>
                       <span className={`saude ${s.classe}`}>{s.texto}</span>
-                      {f.ultimo_status && f.falhas_seguidas > 0 && <span className="saude-detalhe">{f.ultimo_status}</span>}
+                      {f.falhas_seguidas > 0 && <span className="saude-detalhe" title={f.ultimo_status ?? ""}>{explicarFalha(f.ultimo_status)}</span>}
                     </td>
                     <td className="num">{f.links_novos_ultima}</td>
                     <td>{f.ultima_verificacao ? quandoFoi(f.ultima_verificacao) : "—"}</td>

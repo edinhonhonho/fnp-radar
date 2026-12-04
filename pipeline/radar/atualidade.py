@@ -38,8 +38,37 @@ TERMOS_MOBILIDADE = [
     "estacionamento", "rodizio", "congestionamento", "corredor", "terminal", "codigo de transito",
 ]
 
-INSTRUCOES = """Você seleciona e classifica notícias para a equipe de mobilidade da Frente Nacional de Prefeitas e Prefeitos (FNP),
-que acompanha políticas de mobilidade urbana e segurança viária no Brasil, com olhar para os municípios.
+# Régua padrão: a equipe pode reescrever em Configurações > Atualidade > Régua de avaliação (coluna perfil.texto_atualidade).
+REGUA_PADRAO = """Somos a equipe de mobilidade da Frente Nacional de Prefeitas e Prefeitos (FNP). Acompanhamos políticas de mobilidade urbana e segurança viária no Brasil com olhar para os municípios: o que muda para as prefeituras, o que elas estão fazendo e o que pode virar regra ou dinheiro para elas.
+
+O que entra (relevante):
+- Transporte público, trânsito e segurança viária.
+- Mobilidade a pé e de bicicleta, eletromobilidade, logística urbana.
+- Políticas urbanas ligadas a deslocamento.
+
+O que fica de fora (não relevante):
+- Acidente isolado contado como notícia policial, sem dado agregado, política pública ou debate.
+- Mercado de carros, corridas e aviação.
+- Chamadas de financiamento com inscrição aberta (essas vão para a seção Oportunidades).
+- Conteúdo publicitário.
+- Notícias de fora do Brasil sem lição clara para cidades brasileiras.
+
+Nota de 0 a 5 (prioridade de leitura):
+5 = ler hoje: muda regra, prazo ou dinheiro para municípios em todo o país (lei aprovada, resolução do Contran, programa federal com recursos, decisão judicial com efeito nacional, projeto de lei avançando com impacto direto).
+4 = ler esta semana: política relevante em capital ou grande cidade que serve de referência, dado nacional novo, projeto de lei com efeito para municípios ainda no começo, debate federal que pode virar regra.
+3 = vale conhecer: ação municipal ou estadual concreta, com resultado ou decisão.
+2 = só se o assunto interessar: obra ou anúncio local pequeno, notícia repetida sem fato novo.
+0-1 = periférico.
+Pese mais o que afeta muitos municípios, o que tem prazo e o que traz número ou decisão. Pese menos anúncio sem data.
+
+Por que ler: diga em uma frase o que a equipe ganha lendo (ex.: "Muda o limite de velocidade padrão que as prefeituras sinalizam")."""
+
+INSTRUCOES = """Você seleciona e classifica notícias para uma equipe. A régua abaixo foi escrita pela equipe e decide o que é
+relevante, a nota e o motivo. Siga a régua.
+
+=== RÉGUA DA EQUIPE ===
+{regua}
+=== FIM DA RÉGUA ===
 
 Hoje é {hoje}. Para cada item abaixo responda APENAS com JSON no formato:
 {{"itens": [{{
@@ -53,15 +82,10 @@ Hoje é {hoje}. Para cada item abaixo responda APENAS com JSON no formato:
   "municipio": "nome do município com acentos, ou null",
   "temas": [lista entre: {temas}],
   "nota": 0 a 5,
-  "motivo": "uma frase curta dizendo por que a equipe deve (ou não precisa) ler isto agora"
+  "motivo": "uma frase curta: por que a equipe deve (ou não precisa) ler isto, sem repetir o título"
 }}]}}
 
-Regras:
-- relevante = true para mobilidade urbana, transporte público, trânsito e segurança viária, mobilidade ativa,
-  eletromobilidade, logística urbana e políticas urbanas ligadas a deslocamento.
-- relevante = false para: acidente isolado contado como notícia policial, sem dado agregado, política pública ou
-  debate; mercado de carros, corridas, aviação; chamadas de financiamento com inscrição aberta (essas vão para outra seção);
-  conteúdo publicitário; notícias fora do Brasil sem lição clara para cidades brasileiras.
+Regras fixas de classificação:
 - categoria "norma": lei, projeto de lei, medida provisória, decreto, portaria, resolução (Contran, ANTT etc.) ou decisão
   judicial que muda regra. "governo": comunicado ou ação publicada pelo próprio órgão público (site gov.br, prefeitura,
   secretaria, Detran). "imprensa": todo o resto.
@@ -71,17 +95,6 @@ Regras:
   "indefinido" quando nenhuma esfera aparece.
 - uf: preencha sempre que a notícia for de um estado ou cidade (também em notícias federais sobre um lugar). municipio:
   quando uma cidade específica for o assunto.
-- nota = prioridade de leitura para a equipe da FNP, que precisa saber o que afeta prefeituras:
-  5 = ler hoje: muda regra, prazo ou dinheiro para municípios em todo o país (lei aprovada, resolução do Contran,
-      programa federal com recursos, decisão judicial com efeito nacional, projeto de lei avançando com impacto direto);
-  4 = ler esta semana: política relevante em capital ou grande cidade que serve de referência, dado nacional novo,
-      projeto de lei com efeito para municípios ainda no começo, debate federal que pode virar regra;
-  3 = vale conhecer: ação municipal ou estadual concreta, com resultado ou decisão;
-  2 = só se o assunto interessar: obra ou anúncio local pequeno, notícia repetida sem fato novo;
-  0-1 = periférico.
-  Pese mais o que afeta muitos municípios, o que tem prazo e o que traz número ou decisão; pese menos anúncio sem data.
-- motivo: diga o que a equipe ganha lendo (ex.: "Muda o limite de velocidade padrão que as prefeituras sinalizam").
-  Nada de repetir o título.
 - Não invente: se o texto não diz o lugar, use null.
 
 ITENS:
@@ -228,13 +241,13 @@ def _inserir_noticia(banco, nova: dict, ex) -> None:
         banco.inserir("noticias", {k: v for k, v in nova.items() if k != "motivo"}, retornar=False)
 
 
-def classificar_lote(cliente: httpx.Client, cfg, lote: list[dict], hoje: str) -> dict[str, dict]:
+def classificar_lote(cliente: httpx.Client, cfg, lote: list[dict], hoje: str, regua: str | None = None) -> dict[str, dict]:
     partes = [
         f"--- id: {i['id']}\nURL: {i['url']}\nVeículo: {i.get('veiculo') or '(não informado)'}\n"
         f"Título: {i['titulo']}\nTexto: {i.get('texto') or '(sem texto)'}\n"
         for i in lote
     ]
-    prompt = INSTRUCOES.format(hoje=hoje, temas=", ".join(sorted(TEMAS)), itens="\n".join(partes))
+    prompt = INSTRUCOES.format(regua=(regua or "").strip() or REGUA_PADRAO, hoje=hoje, temas=", ".join(sorted(TEMAS)), itens="\n".join(partes))
     resposta = chamar_llm(cliente, cfg.llm_base_url, cfg.llm_key, cfg.modelo_triagem, prompt)
     itens = resposta.get("itens") if isinstance(resposta, dict) else resposta
     saida = {}
@@ -251,7 +264,7 @@ def eh_governo(url: str, veiculo: str | None) -> bool:
     return ".gov.br" in url or ".leg.br" in url or "gov.br" in v or v.startswith(("prefeitura", "governo", "ministério", "secretaria", "detran"))
 
 
-def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date, fontes: list[dict] | None = None) -> None:
+def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date, fontes: list[dict] | None = None, regua: str | None = None) -> None:
     """Coleta e classifica as notícias do dia. `ex` é a Execucao de principal.py (log e estatísticas)."""
     fontes = fontes or []
     if not buscas and not fontes:
@@ -338,7 +351,7 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
     for inicio in range(0, len(fila), cfg.lote_atualidade):
         lote = fila[inicio: inicio + cfg.lote_atualidade]
         try:
-            resultado = classificar_lote(cliente, cfg, lote, hoje.isoformat())
+            resultado = classificar_lote(cliente, cfg, lote, hoje.isoformat(), regua)
         except ErroConfigLLM as e:
             ex.erro("Atualidade parada: o modelo recusou a chamada. %s", str(e)[:300])
             break

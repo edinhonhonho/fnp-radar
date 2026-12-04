@@ -265,7 +265,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
             ex.info("Atualidade desligada: rode supabase/atualidade.sql no Supabase para ligar")
         else:
             try:
-                atualidade.rodar(cfg, banco, cliente, buscas_atualidade, ex, hoje, fontes_atualidade)
+                atualidade.rodar(cfg, banco, cliente, buscas_atualidade, ex, hoje, fontes_atualidade, perfil.get("texto_atualidade"))
             except Exception as e:  # noqa: BLE001
                 ex.erro("Atualidade interrompida: %s: %s", type(e).__name__, str(e)[:300])
 
