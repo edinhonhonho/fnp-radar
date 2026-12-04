@@ -172,6 +172,7 @@ export interface Noticia {
   municipio: string | null;
   temas: string[];
   nota: number;
+  motivo?: string | null;
   ocorrencias: number;
   destaque: boolean;
   destacado_por: string | null;

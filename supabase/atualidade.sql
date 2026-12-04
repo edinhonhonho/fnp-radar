@@ -32,6 +32,7 @@ create table if not exists public.noticias (
   municipio           text,
   temas               text[] not null default '{}',
   nota                int not null default 0 check (nota between 0 and 5),
+  motivo              text,
   origem              text,
   consulta            text,
   ocorrencias         int not null default 1,
@@ -40,6 +41,9 @@ create table if not exists public.noticias (
   destacado_em        timestamptz,
   descoberto_em       timestamptz not null default now()
 );
+-- Bancos que rodaram a primeira versão deste arquivo: acrescenta o porquê da nota.
+alter table public.noticias add column if not exists motivo text;
+create index if not exists noticias_nota on public.noticias (nota desc, publicado_em desc);
 create index if not exists noticias_publicado on public.noticias (publicado_em desc);
 create index if not exists noticias_descoberto on public.noticias (descoberto_em desc);
 create index if not exists noticias_uf on public.noticias (uf, municipio);

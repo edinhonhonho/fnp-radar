@@ -24,7 +24,15 @@ const GRADE: Array<[string, number, number]> = [
 
 const ESFERAS: Escopo[] = ["federal", "estadual", "municipal", "internacional"];
 const CATEGORIAS: Categoria[] = ["imprensa", "governo", "norma"];
-const PERIODOS = [7, 30, 90];
+const PERIODOS = [1, 7, 30, 90];
+
+const PRIORIDADES: Array<[number, string]> = [
+  [5, "Ler hoje"],
+  [4, "Ler esta semana"],
+  [3, "Vale conhecer"],
+  [0, "Se sobrar tempo"],
+];
+const faixa = (nota: number) => PRIORIDADES.find(([min]) => nota >= min)!;
 
 const fmtDia = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 const fmtHora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -60,9 +68,10 @@ interface Filtros {
   tema: string;
   dias: number;
   destaques: boolean;
+  ordem: "prioridade" | "recentes";
 }
 
-const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", tema: "", dias: 30, destaques: false };
+const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", tema: "", dias: 30, destaques: false, ordem: "prioridade" };
 
 export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props) {
   const [f, setF] = useState<Filtros>(PADRAO);
@@ -89,9 +98,12 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
     (ignorar === "uf" || !f.municipio || n.municipio === f.municipio);
 
   const lista = useMemo(
-    () => base.filter((n) => passa(n, null)).sort((a, b) => quando(b).getTime() - quando(a).getTime()),
+    () =>
+      base
+        .filter((n) => passa(n, null))
+        .sort((a, b) => (f.ordem === "prioridade" ? b.nota - a.nota : 0) || quando(b).getTime() - quando(a).getTime()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [base, f.esferas, f.categorias, f.uf, f.municipio],
+    [base, f.esferas, f.categorias, f.uf, f.municipio, f.ordem],
   );
 
   const contar = <K extends string>(chaves: K[], campo: (n: Noticia) => K, ignorar: "esfera" | "categoria") => {
@@ -119,16 +131,16 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
   const grupos = useMemo(() => {
     const g: Array<[string, Noticia[]]> = [];
     for (const n of lista) {
-      const r = rotuloDia(quando(n));
+      const r = f.ordem === "prioridade" ? faixa(n.nota)[1] : rotuloDia(quando(n));
       const ultimo = g[g.length - 1];
       if (ultimo && ultimo[0] === r) ultimo[1].push(n);
       else g.push([r, [n]]);
     }
     return g;
-  }, [lista]);
+  }, [lista, f.ordem]);
 
   const alternar = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  const temFiltro = JSON.stringify({ ...f, dias: 0 }) !== JSON.stringify({ ...PADRAO, dias: 0 });
+  const temFiltro = JSON.stringify({ ...f, dias: 0, ordem: "" }) !== JSON.stringify({ ...PADRAO, dias: 0, ordem: "" });
 
   async function destacar(n: Noticia) {
     if (!podeEditar) return;
@@ -178,13 +190,14 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
           </div>
           <div className="mapa-uf" role="group" aria-label="Notícias por estado">
               {GRADE.map(([uf, x, y]) => {
-                const n = porUf[uf] ?? 0;
+                const n = f.uf === uf && f.municipio ? lista.length : porUf[uf] ?? 0;
+                const apagado = !!f.uf && f.uf !== uf;
                 const forca = n ? 0.18 + 0.82 * (n / maxUf) : 0;
                 return (
                   <button
                     key={uf}
                     style={{ gridColumn: x + 1, gridRow: y + 1, ["--forca" as string]: forca }}
-                    className={`${n ? "com" : ""} ${forca > 0.55 ? "escuro" : ""} ${f.uf === uf ? "marcado" : ""}`}
+                    className={`${n ? "com" : ""} ${forca > 0.55 ? "escuro" : ""} ${f.uf === uf ? "marcado" : ""} ${apagado ? "apagado" : ""}`}
                     aria-pressed={f.uf === uf}
                     aria-label={`${NOME_UF[uf]}: ${n} ${n === 1 ? "notícia" : "notícias"}`}
                     title={`${NOME_UF[uf]}: ${n}`}
@@ -224,7 +237,7 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
               <div className="periodo" role="radiogroup" aria-label="Período">
                 {PERIODOS.map((d) => (
                   <button key={d} role="radio" aria-checked={f.dias === d} onClick={() => mudar({ dias: d })}>
-                    {d} dias
+                    {d === 1 ? "1 dia" : `${d} dias`}
                   </button>
                 ))}
               </div>
@@ -258,10 +271,16 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
             </div>
           </div>
           <p className="noticias-conta">
-            {lista.length === 1 ? "1 notícia" : `${lista.length} notícias`} nos últimos {f.dias} dias
+            <span>
+              {lista.length === 1 ? "1 notícia" : `${lista.length} notícias`} {f.dias === 1 ? "nas últimas 24 horas" : `nos últimos ${f.dias} dias`}
+            </span>
             {temFiltro && (
-              <button className="botao-texto" onClick={() => setF({ ...PADRAO, dias: f.dias })}>Limpar filtros</button>
+              <button className="botao-texto" onClick={() => setF({ ...PADRAO, dias: f.dias, ordem: f.ordem })}>Limpar filtros</button>
             )}
+            <span className="ordem" role="radiogroup" aria-label="Ordem">
+              <button role="radio" aria-checked={f.ordem === "prioridade"} onClick={() => mudar({ ordem: "prioridade" })}>Por prioridade</button>
+              <button role="radio" aria-checked={f.ordem === "recentes"} onClick={() => mudar({ ordem: "recentes" })}>Mais recentes</button>
+            </span>
           </p>
           {lista.length === 0 && (
             <div className="vazio">
@@ -275,6 +294,12 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
                 {ns.map((n) => (
                   <li key={n.id} className={`noticia esfera-${n.escopo} ${n.destaque ? "destacada" : ""}`}>
                     <div className="noticia-meta">
+                      <span className={`nota nota-${n.nota}`} aria-label={`Prioridade ${n.nota} de 5: ${faixa(n.nota)[1]}`} title={`Nota ${n.nota} de 5`}>
+                        {[1, 2, 3, 4, 5].map((k) => (
+                          <i key={k} className={k <= n.nota ? "cheia" : ""} />
+                        ))}
+                        {f.ordem === "recentes" && <b aria-hidden>{faixa(n.nota)[1]}</b>}
+                      </span>
                       <span className="noticia-esfera">{ROTULO_ESCOPO[n.escopo]}</span>
                       {lugar(n) && <span className="noticia-lugar">{lugar(n)}</span>}
                       {n.categoria !== "imprensa" && <span className={`noticia-cat cat-${n.categoria}`}>{n.categoria === "norma" ? "Lei ou norma" : "Governo"}</span>}
@@ -283,9 +308,14 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
                       <a href={n.url} target="_blank" rel="noreferrer">{n.titulo}</a>
                     </h3>
                     {n.resumo && <p className="noticia-resumo">{n.resumo}</p>}
+                    {n.motivo && (
+                      <p className="noticia-motivo">
+                        <b>Por que ler:</b> {n.motivo}
+                      </p>
+                    )}
                     <p className="noticia-pe">
                       {n.veiculo && <span>{n.veiculo}</span>}
-                      <span>{fmtHora.format(quando(n))}</span>
+                      <span>{f.ordem === "prioridade" ? `${rotuloDia(quando(n))}, ${fmtHora.format(quando(n))}` : fmtHora.format(quando(n))}</span>
                       {n.ocorrencias > 1 && <span className="noticia-eco">em {n.ocorrencias} veículos</span>}
                       {n.temas.slice(0, 2).map((t) => (
                         <span key={t} className="tema">{ROTULO_TEMA[t] ?? t}</span>

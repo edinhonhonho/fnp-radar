@@ -52,7 +52,8 @@ Hoje é {hoje}. Para cada item abaixo responda APENAS com JSON no formato:
   "uf": "sigla do estado ou null",
   "municipio": "nome do município com acentos, ou null",
   "temas": [lista entre: {temas}],
-  "nota": 0 a 5
+  "nota": 0 a 5,
+  "motivo": "uma frase curta dizendo por que a equipe deve (ou não precisa) ler isto agora"
 }}]}}
 
 Regras:
@@ -70,8 +71,17 @@ Regras:
   "indefinido" quando nenhuma esfera aparece.
 - uf: preencha sempre que a notícia for de um estado ou cidade (também em notícias federais sobre um lugar). municipio:
   quando uma cidade específica for o assunto.
-- nota = importância para a equipe: 5 muda regra ou dinheiro para municípios em todo o país; 4 política relevante em capital
-  ou grande cidade, ou dado nacional novo; 3 ação municipal ou estadual que vale conhecer; 2 menor; 0-1 periférico.
+- nota = prioridade de leitura para a equipe da FNP, que precisa saber o que afeta prefeituras:
+  5 = ler hoje: muda regra, prazo ou dinheiro para municípios em todo o país (lei aprovada, resolução do Contran,
+      programa federal com recursos, decisão judicial com efeito nacional, projeto de lei avançando com impacto direto);
+  4 = ler esta semana: política relevante em capital ou grande cidade que serve de referência, dado nacional novo,
+      projeto de lei com efeito para municípios ainda no começo, debate federal que pode virar regra;
+  3 = vale conhecer: ação municipal ou estadual concreta, com resultado ou decisão;
+  2 = só se o assunto interessar: obra ou anúncio local pequeno, notícia repetida sem fato novo;
+  0-1 = periférico.
+  Pese mais o que afeta muitos municípios, o que tem prazo e o que traz número ou decisão; pese menos anúncio sem data.
+- motivo: diga o que a equipe ganha lendo (ex.: "Muda o limite de velocidade padrão que as prefeituras sinalizam").
+  Nada de repetir o título.
 - Não invente: se o texto não diz o lugar, use null.
 
 ITENS:
@@ -196,7 +206,26 @@ def validar(bruto: dict) -> dict:
         "municipio": municipio if municipio and municipio.lower() not in ("null", "none") else None,
         "temas": [t for t in (bruto.get("temas") or []) if t in TEMAS],
         "nota": nota,
+        "motivo": limpar_espacos(str(bruto.get("motivo") or ""))[:240] or None,
     }
+
+
+_SEM_MOTIVO = False
+
+
+def _inserir_noticia(banco, nova: dict, ex) -> None:
+    """Grava a notícia. Se o banco ainda não tem a coluna motivo (atualidade.sql antigo), grava sem ela."""
+    global _SEM_MOTIVO
+    if _SEM_MOTIVO:
+        nova = {k: v for k, v in nova.items() if k != "motivo"}
+    try:
+        banco.inserir("noticias", nova, retornar=False)
+    except httpx.HTTPStatusError as e:
+        if "motivo" not in e.response.text or _SEM_MOTIVO:
+            raise
+        _SEM_MOTIVO = True
+        ex.info("Atualidade: coluna motivo não existe; rode de novo supabase/atualidade.sql para guardar o porquê da nota.")
+        banco.inserir("noticias", {k: v for k, v in nova.items() if k != "motivo"}, retornar=False)
 
 
 def classificar_lote(cliente: httpx.Client, cfg, lote: list[dict], hoje: str) -> dict[str, dict]:
@@ -344,12 +373,13 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
                 "municipio": r["municipio"] if r["uf"] else None,
                 "temas": r["temas"],
                 "nota": r["nota"],
+                "motivo": r.get("motivo"),
                 "origem": item["origem"],
                 "consulta": item["consulta"],
                 "ocorrencias": item["ocorrencias"],
             }
             if not cfg.seco:
-                banco.inserir("noticias", nova)
+                _inserir_noticia(banco, nova, ex)
             recentes.append(nova)
             novos_vistos.append({"url_hash": chave_vista(item["url"]), "url": item["url"], "resultado": "notícia"})
             ex.estat["atualidade_novas"] += 1

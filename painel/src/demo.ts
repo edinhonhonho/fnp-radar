@@ -86,6 +86,31 @@ function nt(
 }
 
 // Notícias FICTÍCIAS: os lugares são reais, os fatos não.
+const MOTIVOS = [
+  "Muda a velocidade padrão que as prefeituras sinalizam; vale acompanhar a tramitação.",
+  "Exemplo recente de faixa exclusiva com meta de tempo de viagem.",
+  "Mostra quais municípios receberam recursos e o prazo dos contratos.",
+  "Integração tarifária metropolitana envolve 34 prefeituras.",
+  "Resultado de redução de velocidade com dado de três anos.",
+  "Teste de ônibus elétrico antes da compra; útil para cidades que estudam a troca.",
+  "Gratuidade estadual com custeio definido.",
+  "Padrão de calçada que outras cidades podem copiar.",
+  "A resolução deixa aos municípios as regras de circulação em calçadas e ciclovias.",
+  "Mostra o debate de subsídio que outras capitais vão enfrentar em 2027.",
+  "Obra local, sem decisão nova.",
+  "Concessão estadual com prazo para o edital.",
+  "Dado nacional novo sobre mortes de motociclistas, com recorte por região.",
+  "Reorganização de rede com início marcado.",
+  "Tarifa zero parcial com avaliação por dados de bilhetagem.",
+  "O marco legal cria fundo de custeio e regras para contratos de ônibus municipais.",
+  "Tecnologia de semáforo sem resultado medido ainda.",
+  "Estudo técnico de VLT, sem financiamento definido.",
+  "Ideia em discussão, sem proposta formal.",
+  "Referência de financiamento misto para metrô.",
+  "Balanço com dado de sinistros graves em faixa azul.",
+  "Anúncio de BRT com fonte de recursos.",
+];
+
 const noticias: Noticia[] = [
   nt(3, "federal", "norma", "Projeto de lei propõe limite de 30 km/h em vias locais de áreas urbanas", "A proposta altera o Código de Trânsito para reduzir a velocidade padrão em ruas locais e deixa aos municípios a sinalização das exceções.", "Câmara dos Deputados", null, null, ["seguranca_viaria"], 5, { ocorrencias: 4, destaque: true, destacado_por: "edinho@fnp.org.br" }),
   nt(5, "municipal", "imprensa", "Recife amplia faixas exclusivas de ônibus no centro", "A prefeitura implantou mais 6 km de faixas e promete reduzir em 10 minutos o tempo das linhas que cruzam a região central.", "Jornal Exemplo", "PE", "Recife", ["transporte_coletivo"], 3, { ocorrencias: 2 }),
@@ -110,6 +135,7 @@ const noticias: Noticia[] = [
   nt(200, "municipal", "governo", "Prefeitura de São Paulo publica balanço das faixas azuis para motos", "Segundo a prefeitura, as vias com faixa azul tiveram menos sinistros graves no último ano.", "Prefeitura de São Paulo (exemplo)", "SP", "São Paulo", ["seguranca_viaria"], 4),
   nt(260, "estadual", "imprensa", "Pará anuncia BRT metropolitano em Belém", "As obras devem começar no segundo semestre, com recursos estaduais e financiamento externo.", "Jornal Exemplo", "PA", null, ["transporte_coletivo"], 3),
 ];
+noticias.forEach((n, i) => { n.motivo = MOTIVOS[i] ?? null; });
 
 
 const perfil: Perfil = {
