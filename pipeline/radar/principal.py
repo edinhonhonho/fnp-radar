@@ -13,7 +13,7 @@ from . import coleta, resumo
 from .config import Config
 from .db import Banco
 from .dedup import Indice
-from .triagem import ErroLLM, triar_lote
+from .triagem import ErroConfigLLM, ErroLLM, triar_lote
 from .util import BloqueadoPorRobots, baixar, dominio, hash_url, normalizar_titulo, texto_principal, url_canonica
 
 log = logging.getLogger("radar")
@@ -101,20 +101,38 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
                 )
 
         hoje_txt = hoje.isoformat()
+        gemini_fora = not cfg.gemini_key
         for busca in buscas:
+            motor = busca["motor"]
+            if motor == "gemini" and gemini_fora:
+                busca = {**busca, "motor": "google_news"}
+                motor = "google_news"
             try:
-                achados = coleta.executar_busca(cliente, busca, cfg.gemini_key, cfg.modelo_busca, hoje_txt)
-                if busca["motor"] == "google_news":
+                try:
+                    achados = coleta.executar_busca(cliente, busca, cfg.gemini_key, cfg.modelo_busca, hoje_txt)
+                except httpx.HTTPStatusError as e:
+                    if motor != "gemini" or e.response.status_code not in (400, 401, 403, 404, 429):
+                        raise
+                    # Busca com Google pelo Gemini indisponível (chave gratuita ou cota): segue pelo Google Notícias.
+                    gemini_fora = True
+                    ex.info(
+                        "Busca com Google pelo Gemini indisponível (HTTP %s); as buscas desse motor vão pelo Google Notícias hoje",
+                        e.response.status_code,
+                    )
+                    busca = {**busca, "motor": "google_news"}
+                    motor = "google_news"
+                    achados = coleta.executar_busca(cliente, busca, cfg.gemini_key, cfg.modelo_busca, hoje_txt)
+                if motor == "google_news":
                     achados = [c for c in achados if coleta.passa_prefiltro(c.texto, "tema_ou_oportunidade", extras)]
-                elif busca["motor"] == "ddg":
+                elif motor == "ddg":
                     achados = [c for c in achados if coleta.passa_prefiltro(f"{c.titulo} {c.url}", "tema", extras)]
                 ex.estat["buscas"] += 1
-                ex.info("Busca [%s] %s: %d resultados", busca["motor"], busca["consulta"], len(achados))
+                ex.info("Busca [%s] %s: %d resultados", motor, busca["consulta"], len(achados))
                 candidatos += achados
-                if busca["motor"] == "gemini":
+                if motor == "gemini":
                     time.sleep(cfg.pausa_llm_s)
             except Exception as e:  # noqa: BLE001
-                ex.erro("Busca [%s] %s falhou: %s", busca["motor"], busca["consulta"], str(e)[:200])
+                ex.erro("Busca [%s] %s falhou: %s", motor, busca["consulta"], str(e)[:200])
 
         # ------------------------------------------------------------------ filtro
         unicos: dict[str, coleta.Candidato] = {}
@@ -165,6 +183,9 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
             lote = itens[inicio: inicio + cfg.lote_triagem]
             try:
                 resultado = triar_lote(cliente, cfg, perfil["texto"], lote, hoje_txt)
+            except ErroConfigLLM as e:
+                ex.erro("Triagem parada: o modelo recusou a chamada. Confira GEMINI_API_KEY e MODELO_TRIAGEM. %s", str(e)[:300])
+                break
             except ErroLLM as e:
                 ex.erro("Triagem falhou para um lote de %d (fica para amanhã): %s", len(lote), str(e)[:200])
                 continue

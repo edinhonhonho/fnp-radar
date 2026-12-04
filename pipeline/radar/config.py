@@ -17,9 +17,10 @@ class Config:
     supabase_url: str = field(default_factory=lambda: os.environ.get("SUPABASE_URL", "").rstrip("/"))
     supabase_key: str = field(default_factory=lambda: os.environ.get("SUPABASE_SERVICE_ROLE_KEY", ""))
 
-    # Gemini (grátis no AI Studio). Usado para a busca aberta com Google e, por padrão, para a triagem.
+    # Gemini (grátis no AI Studio). Usado na triagem. A busca com Google pelo Gemini só funciona em chave paga;
+    # sem ela, as buscas do motor "gemini" rodam pelo Google Notícias.
     gemini_key: str = field(default_factory=lambda: os.environ.get("GEMINI_API_KEY", ""))
-    modelo_busca: str = field(default_factory=lambda: os.environ.get("MODELO_BUSCA", "gemini-2.5-flash-lite"))
+    modelo_busca: str = field(default_factory=lambda: os.environ.get("MODELO_BUSCA", "gemini-3.1-flash-lite"))
 
     # Triagem: qualquer endpoint compatível com OpenAI. Padrão = Gemini. Para usar Groq:
     # LLM_BASE_URL=https://api.groq.com/openai/v1  LLM_API_KEY=<chave groq>  MODELO_TRIAGEM=<modelo>
@@ -29,7 +30,7 @@ class Config:
         ).rstrip("/")
     )
     llm_key: str = field(default_factory=lambda: os.environ.get("LLM_API_KEY") or os.environ.get("GEMINI_API_KEY", ""))
-    modelo_triagem: str = field(default_factory=lambda: os.environ.get("MODELO_TRIAGEM", "gemini-2.5-flash-lite"))
+    modelo_triagem: str = field(default_factory=lambda: os.environ.get("MODELO_TRIAGEM", "gemini-3.1-flash-lite"))
 
     # Limites para caber nas cotas grátis
     max_triagem: int = field(default_factory=lambda: _int("MAX_TRIAGEM", 160))

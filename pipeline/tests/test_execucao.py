@@ -181,3 +181,31 @@ def test_fonte_quebrada_nao_derruba_execucao():
     st = {f["nome"]: f for f in banco.t["fontes"]}
     assert st["Quebrada"]["ultimo_status"].startswith("erro HTTP 404") and st["Quebrada"]["falhas_seguidas"] == 1
     assert st["Robots"]["ultimo_status"].startswith("bloqueada")
+
+
+def test_busca_gemini_sem_cota_cai_para_google_noticias():
+    rss = """<?xml version="1.0"?><rss><channel><item><title>Edital de mobilidade urbana abre inscrições</title>
+    <link>https://noticias.org/edital-mobilidade</link><description>Chamada pública para ônibus</description></item></channel></rss>"""
+    banco = BancoFalso({
+        "perfil": [], "fontes": [], "oportunidades": [], "vistos": [], "execucoes": [],
+        "buscas": [{"id": 1, "consulta": "edital mobilidade", "motor": "gemini", "idioma": "pt", "ativo": True},
+                   {"id": 2, "consulta": "prêmio mobilidade", "motor": "gemini", "idioma": "pt", "ativo": True}],
+    })
+    chamadas = []
+    base = internet(chamadas)
+
+    def responder(req):
+        url = str(req.url)
+        if "models/" in url and "generateContent" in url:
+            chamadas.append(url)
+            return httpx.Response(400, json={"error": {"message": "grounding not available on free tier"}})
+        if "news.google.com" in url:
+            chamadas.append(url)
+            return httpx.Response(200, text=rss, headers={"content-type": "application/rss+xml"})
+        return base(req)
+
+    with httpx.Client(transport=httpx.MockTransport(responder)) as cliente:
+        rodar(config(), banco, cliente, hoje=date(2026, 12, 3))
+    assert sum("generateContent" in c for c in chamadas) == 1  # desiste do Gemini após a primeira recusa
+    assert sum("news.google.com" in c for c in chamadas) == 2
+    assert not any("falhou" in str(e) for e in banco.t["execucoes"][0].get("log", "").splitlines() if "Busca" in e)

@@ -74,11 +74,14 @@ def _montar_itens(lote: list[dict]) -> str:
     return "\n".join(partes)
 
 
+class ErroConfigLLM(Exception):
+    pass
+
+
 def chamar_llm(cliente: httpx.Client, base_url: str, chave: str, modelo: str, prompt: str, tentativas: int = 4) -> dict:
     corpo = {
         "model": modelo,
         "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.1,
         "response_format": {"type": "json_object"},
     }
     espera = 15.0
@@ -92,7 +95,9 @@ def chamar_llm(cliente: httpx.Client, base_url: str, chave: str, modelo: str, pr
             )
             if r.status_code == 429 or r.status_code >= 500:
                 raise ErroLLM(f"HTTP {r.status_code}: {r.text[:200]}")
-            r.raise_for_status()
+            if r.status_code >= 400:
+                # Erro de configuração (modelo inexistente, chave inválida): não adianta repetir.
+                raise ErroConfigLLM(f"HTTP {r.status_code} do modelo {modelo}: {r.text[:300]}")
             conteudo = r.json()["choices"][0]["message"]["content"]
             return interpretar_json(conteudo)
         except (ErroLLM, httpx.TransportError, ValueError, KeyError) as e:

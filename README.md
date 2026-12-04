@@ -91,7 +91,7 @@ O robô respeita o `robots.txt` dos sites e espera 2 segundos entre acessos ao m
 | Serviço | Limite | Uso esperado |
 |---|---|---|
 | GitHub Actions (repo privado) | 2.000 min/mês | ~10–15 min/dia ≈ 450 min/mês |
-| Gemini 2.5 Flash-Lite | Cota diária por projeto; a busca com Google tem 500/dia | 10–40 buscas + 30–50 chamadas de triagem/dia |
+| Gemini 3.1 Flash-Lite | Triagem grátis, com cota diária por projeto. A busca com Google pelo Gemini só existe na chave paga; na gratuita, as buscas desse motor rodam pelo Google Notícias | 30–50 chamadas de triagem/dia |
 | Supabase Free | 500 MB, 2 projetos; pausa após 7 dias sem uso | A execução diária mantém o projeto ativo |
 | Vercel Hobby | Folgado para um painel interno | — |
 
