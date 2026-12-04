@@ -59,7 +59,7 @@ export function Login({ semAcesso, email, aoSair }: { semAcesso?: boolean; email
               </svg>
               {enviando ? "Abrindo o Google…" : "Entrar com Google"}
             </button>
-            <p className="ajuda">Só contas @{DOMINIO}. No primeiro acesso você entra na equipe automaticamente.</p>
+            <p className="ajuda">Só contas @{DOMINIO}.</p>
             {erro && <p className="erro" role="alert">{traduzirErro(erro)}</p>}
           </div>
         )}

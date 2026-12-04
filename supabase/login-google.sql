@@ -11,9 +11,12 @@ alter table public.membros add column if not exists ativo boolean not null defau
 
 -- Só entra quem: fez login pelo Google, tem e-mail do domínio e está ativo na equipe.
 -- O provedor vem de app_metadata, que só o servidor do Supabase escreve.
+-- 'provider' guarda só o primeiro jeito de entrar; 'providers' lista todos,
+-- por isso uma conta criada por e-mail e depois ligada ao Google também vale.
 create or replace function public.eh_membro() returns boolean
 language sql stable security definer set search_path = public as $$
-  select coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') = 'google'
+  select (coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') = 'google'
+          or coalesce(auth.jwt() -> 'app_metadata' -> 'providers', '[]'::jsonb) ? 'google')
      and public.email_atual() like '%@' || public.dominio_permitido()
      and exists (select 1 from public.membros m
                  where lower(m.email) = public.email_atual() and m.ativo);
