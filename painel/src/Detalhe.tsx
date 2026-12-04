@@ -7,11 +7,11 @@ import {
 } from "./tipos";
 
 export const ATALHOS_STATUS: Array<[Status, string]> = [
+  ["novo", "n"],
   ["avaliando", "a"],
   ["vai_submeter", "v"],
   ["submetido", "s"],
   ["descartado", "d"],
-  ["novo", "n"],
 ];
 
 interface Props {
@@ -53,12 +53,47 @@ export function Detalhe({ o, membros, aoMudar, aoErro }: Props) {
             {[1, 2, 3, 4, 5].map((n) => (
               <i key={n} className={n <= o.nota ? "cheia" : ""} />
             ))}
+            <b aria-hidden>nota {o.nota}</b>
           </span>
           {o.ocorrencias > 1 && <span className="ecos" title="Quantas vezes o radar encontrou esta oportunidade em lugares diferentes">visto {o.ocorrencias}×</span>}
         </div>
         <h2>{o.titulo}</h2>
         <p className="financiador">{o.financiador ?? "Financiador não identificado"}</p>
       </header>
+
+      <section className="decisao" aria-label="Decisão da equipe">
+        <div className="status-botoes" role="radiogroup" aria-label="Situação">
+          {ATALHOS_STATUS.map(([st, tecla]) => (
+            <button
+              key={st}
+              role="radio"
+              aria-checked={o.status === st}
+              aria-keyshortcuts={tecla}
+              title={`Atalho: ${tecla}`}
+              className={`status-botao s-${st} ${o.status === st ? "marcado" : ""}`}
+              onClick={() => mudar({ status: st })}
+            >
+              {ROTULO_STATUS[st]}
+            </button>
+          ))}
+        </div>
+        <div className="decisao-linha">
+          <a className="abrir" href={o.url} target="_blank" rel="noreferrer">
+            Abrir em {dominio(o.url)}
+          </a>
+          <label className="responsavel">
+            <span>Responsável</span>
+            <select value={o.responsavel ?? ""} onChange={(e) => mudar({ responsavel: e.target.value || null })}>
+              <option value="">Ninguém ainda</option>
+              {membros.map((m) => (
+                <option key={m.email} value={m.email}>
+                  {m.nome || m.email}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
 
       <dl className="fatos">
         <div>
@@ -95,9 +130,6 @@ export function Detalhe({ o, membros, aoMudar, aoErro }: Props) {
         </ul>
       )}
 
-      <a className="abrir" href={o.url} target="_blank" rel="noreferrer">
-        Abrir em {dominio(o.url)}
-      </a>
       {o.urls_alternativas.length > 0 && (
         <details className="alternativas">
           <summary>Também apareceu em {o.urls_alternativas.length} outro{o.urls_alternativas.length > 1 ? "s" : ""} endereço{o.urls_alternativas.length > 1 ? "s" : ""}</summary>
@@ -111,42 +143,16 @@ export function Detalhe({ o, membros, aoMudar, aoErro }: Props) {
         </details>
       )}
 
-      <section className="decisao" aria-label="Decisão da equipe">
-        <div className="status-botoes" role="radiogroup" aria-label="Status">
-          {ATALHOS_STATUS.map(([s, tecla]) => (
-            <button
-              key={s}
-              role="radio"
-              aria-checked={o.status === s}
-              className={`status-botao s-${s} ${o.status === s ? "marcado" : ""}`}
-              onClick={() => mudar({ status: s })}
-            >
-              {ROTULO_STATUS[s]} <kbd>{tecla}</kbd>
-            </button>
-          ))}
-        </div>
-        <label className="campo">
-          <span>Responsável</span>
-          <select value={o.responsavel ?? ""} onChange={(e) => mudar({ responsavel: e.target.value || null })}>
-            <option value="">Ninguém ainda</option>
-            {membros.map((m) => (
-              <option key={m.email} value={m.email}>
-                {m.nome || m.email}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="campo">
-          <span>Anotações da equipe</span>
-          <textarea
-            rows={3}
-            value={notas}
-            placeholder="Contatos, documentos pedidos, parceiros possíveis…"
-            onChange={(e) => setNotas(e.target.value)}
-            onBlur={() => notas !== (o.anotacoes ?? "") && mudar({ anotacoes: notas || null })}
-          />
-        </label>
-      </section>
+      <label className="campo">
+        <span>Anotações da equipe</span>
+        <textarea
+          rows={3}
+          value={notas}
+          placeholder="Contatos, documentos pedidos, parceiros possíveis…"
+          onChange={(e) => setNotas(e.target.value)}
+          onBlur={() => notas !== (o.anotacoes ?? "") && mudar({ anotacoes: notas || null })}
+        />
+      </label>
 
       <footer className="rastro">
         <p>

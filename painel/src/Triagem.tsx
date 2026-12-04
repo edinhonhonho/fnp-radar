@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { ATALHOS_STATUS, Detalhe } from "./Detalhe";
-import { dataCurta, diasAte, quandoFoi, semAcento, textoValor } from "./formato";
+import { dataCurta, diasAte, nomeCurto, quandoFoi, semAcento, textoValor } from "./formato";
 import { ROTULO_STATUS, ROTULO_TEMA, ROTULO_TIPO, type Membro, type Oportunidade, type Status, type Tipo } from "./tipos";
 
 type Visao = "abertas" | Status | "todas";
@@ -23,6 +23,42 @@ export const FILTROS_PADRAO: FiltrosTriagem = {
 
 const ABERTAS: Status[] = ["novo", "avaliando", "vai_submeter"];
 
+const SITUACOES: Array<[Visao, string]> = [
+  ["abertas", "Em aberto"],
+  ["novo", "Novas"],
+  ["avaliando", "Avaliando"],
+  ["vai_submeter", "Vamos submeter"],
+  ["submetido", "Submetidas"],
+  ["descartado", "Descartadas"],
+  ["todas", "Todas"],
+];
+
+const NOTAS: Array<[number, string]> = [
+  [0, "Qualquer nota"],
+  [3, "Nota 3 ou mais"],
+  [4, "Nota 4 ou mais"],
+  [5, "Só nota 5"],
+];
+
+// Faixas de prazo que separam a lista quando ela está ordenada por prazo
+function faixa(o: Oportunidade): string {
+  const d = diasAte(o.prazo);
+  if (d === null) return o.tipo === "sinal" ? "Sinais, sem prazo" : "Sem prazo informado";
+  if (d < 0) return "Prazo encerrado";
+  if (d <= 14) return "Fecha em até 14 dias";
+  if (d <= 60) return "Fecha nos próximos 2 meses";
+  return "Fecha mais adiante";
+}
+
+function prazoRelativo(o: Oportunidade): { grande: string; pequeno: string } {
+  const d = diasAte(o.prazo);
+  if (d === null) return o.tipo === "sinal" ? { grande: quandoFoi(o.descoberto_em), pequeno: "visto" } : { grande: "—", pequeno: "sem prazo" };
+  if (d < 0) return { grande: "encerrou", pequeno: dataCurta(o.prazo) };
+  if (d === 0) return { grande: "hoje", pequeno: dataCurta(o.prazo) };
+  if (d === 1) return { grande: "amanhã", pequeno: dataCurta(o.prazo) };
+  return { grande: `${d} dias`, pequeno: dataCurta(o.prazo) };
+}
+
 interface Props {
   itens: Oportunidade[];
   membros: Membro[];
@@ -38,6 +74,7 @@ interface Props {
 export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, setSelecionado, aoMudar, aoErro }: Props) {
   const lista = useRef<HTMLOListElement>(null);
   const [mostrarDetalheMovel, setMostrarDetalheMovel] = useState(false);
+  const [maisFiltros, setMaisFiltros] = useState(false);
 
   const filtradas = useMemo(() => {
     const q = semAcento(filtros.texto.trim());
@@ -116,6 +153,14 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
   const f = (v: Partial<FiltrosTriagem>) => setFiltros({ ...filtros, ...v });
   const contagem = (v: Visao) =>
     itens.filter((o) => (v === "abertas" ? ABERTAS.includes(o.status) : v === "todas" || o.status === v)).length;
+  const extras = (filtros.tema ? 1 : 0) + (filtros.notaMin > 0 ? 1 : 0) + (filtros.meus ? 1 : 0);
+  const agrupar = filtros.ordem === "prazo";
+  const nomeResp = (email: string | null) => {
+    if (!email) return null;
+    if (email === eu) return "com você";
+    const m = membros.find((x) => x.email === email);
+    return `com ${(m?.nome || nomeCurto(email)).split(" ")[0]}`;
+  };
 
   return (
     <div className="triagem">
@@ -124,10 +169,18 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
           <input
             id="busca-triagem"
             type="search"
-            placeholder="Filtrar por palavra, financiador, anotação…  ( / )"
+            placeholder="Buscar por palavra, financiador ou anotação"
+            aria-keyshortcuts="/"
             value={filtros.texto}
             onChange={(e) => f({ texto: e.target.value })}
           />
+          <div className="situacoes" role="group" aria-label="Situação">
+            {SITUACOES.map(([v, rotulo]) => (
+              <button key={v} aria-pressed={filtros.visao === v} className={filtros.visao === v ? "ligada" : ""} onClick={() => f({ visao: v })}>
+                {rotulo} <span>{contagem(v)}</span>
+              </button>
+            ))}
+          </div>
           <div className="filtros-linha">
             <div className="chips" role="group" aria-label="Tipo">
               {(["edital", "premio", "sinal"] as Tipo[]).map((t) => (
@@ -141,69 +194,91 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
                 </button>
               ))}
             </div>
-            <select aria-label="Situação" value={filtros.visao} onChange={(e) => f({ visao: e.target.value as Visao })}>
-              <option value="abertas">Em aberto ({contagem("abertas")})</option>
-              {(Object.keys(ROTULO_STATUS) as Status[]).map((s) => (
-                <option key={s} value={s}>
-                  {ROTULO_STATUS[s]} ({contagem(s)})
-                </option>
-              ))}
-              <option value="todas">Todas ({contagem("todas")})</option>
-            </select>
-            <select aria-label="Tema" value={filtros.tema} onChange={(e) => f({ tema: e.target.value })}>
-              <option value="">Todos os temas</option>
-              {Object.entries(ROTULO_TEMA).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </select>
+            <button className="mais-filtros" aria-expanded={maisFiltros} onClick={() => setMaisFiltros(!maisFiltros)}>
+              Mais filtros{extras > 0 && <span>{extras}</span>}
+            </button>
           </div>
-          <div className="filtros-linha">
-            <label className="nota-min">
-              <span>Nota mínima {filtros.notaMin}</span>
-              <input type="range" min={0} max={5} value={filtros.notaMin} onChange={(e) => f({ notaMin: Number(e.target.value) })} />
-            </label>
-            <label className="check">
-              <input type="checkbox" checked={filtros.meus} onChange={(e) => f({ meus: e.target.checked })} /> Só as minhas
-            </label>
-            <select aria-label="Ordenar" value={filtros.ordem} onChange={(e) => f({ ordem: e.target.value as Ordem })}>
-              <option value="prazo">Por prazo</option>
-              <option value="nota">Por nota</option>
-              <option value="recentes">Recentes</option>
+          {maisFiltros && (
+            <div className="filtros-extra">
+              <select aria-label="Tema" value={filtros.tema} onChange={(e) => f({ tema: e.target.value })}>
+                <option value="">Todos os temas</option>
+                {Object.entries(ROTULO_TEMA).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+              <select aria-label="Nota mínima" value={filtros.notaMin} onChange={(e) => f({ notaMin: Number(e.target.value) })}>
+                {NOTAS.map(([n, r]) => (
+                  <option key={n} value={n}>{r}</option>
+                ))}
+              </select>
+              <label className="check">
+                <input type="checkbox" checked={filtros.meus} onChange={(e) => f({ meus: e.target.checked })} /> Só as que estão comigo
+              </label>
+            </div>
+          )}
+        </div>
+
+        <div className="lista-cabeca">
+          <span>
+            {filtradas.length} {filtradas.length === 1 ? "oportunidade" : "oportunidades"}
+          </span>
+          <label>
+            <span className="sr">Ordenar</span>
+            <select value={filtros.ordem} onChange={(e) => f({ ordem: e.target.value as Ordem })}>
+              <option value="prazo">Prazo mais perto</option>
+              <option value="nota">Maior nota</option>
+              <option value="recentes">Encontradas por último</option>
             </select>
-          </div>
+          </label>
         </div>
 
         {filtradas.length === 0 ? (
           <div className="vazio">
-            <p>Nada por aqui com esses filtros.</p>
+            <p>Nenhuma oportunidade com esses filtros.</p>
             <button className="botao-texto" onClick={() => setFiltros(FILTROS_PADRAO)}>Limpar filtros</button>
           </div>
         ) : (
           <ol className="itens" ref={lista}>
-            {filtradas.map((o) => {
+            {filtradas.map((o, i) => {
               const d = diasAte(o.prazo);
               const valor = textoValor(o);
+              const rel = prazoRelativo(o);
+              const grupo = faixa(o);
+              const novoGrupo = agrupar && (i === 0 || faixa(filtradas[i - 1]) !== grupo);
+              const resp = nomeResp(o.responsavel);
               return (
                 <li key={o.id} data-id={o.id}>
+                  {novoGrupo && <p className={`grupo ${grupo.startsWith("Fecha em até") ? "urgente" : ""}`}>{grupo}</p>}
                   <button
                     className={`item tipo-${o.tipo} ${o.id === selecionado ? "selecionado" : ""} s-${o.status}`}
+                    aria-current={o.id === selecionado ? "true" : undefined}
                     onClick={() => {
                       setSelecionado(o.id);
                       setMostrarDetalheMovel(true);
                     }}
                   >
-                    <span className="item-trilho" aria-hidden />
                     <span className="item-corpo">
-                      <span className="item-titulo">{o.titulo}</span>
-                      <span className="item-meta">
-                        {[o.financiador ?? ROTULO_TIPO[o.tipo], valor].filter(Boolean).join(", ")}
+                      <span className="item-topo">
+                        <span className="item-tipo">{ROTULO_TIPO[o.tipo]}</span>
+                        {o.financiador && <span className="item-fin">{o.financiador}</span>}
                       </span>
+                      <span className="item-titulo">{o.titulo}</span>
+                      {(valor || o.status !== "novo" || resp) && (
+                        <span className="item-rodape">
+                          {o.status !== "novo" && <span className={`item-status s-${o.status}`}>{ROTULO_STATUS[o.status]}</span>}
+                          {valor && <span>{valor}</span>}
+                          {resp && <span>{resp}</span>}
+                        </span>
+                      )}
                     </span>
                     <span className="item-lado">
-                      <span className={`item-prazo ${d !== null && d >= 0 && d <= 14 ? "urgente" : ""}`}>
-                        {o.prazo ? dataCurta(o.prazo) : o.tipo === "sinal" ? quandoFoi(o.descoberto_em) : "—"}
+                      <span className={`item-prazo ${d !== null && d >= 0 && d <= 14 ? "urgente" : ""}`}>{rel.grande}</span>
+                      <span className="item-data">{rel.pequeno}</span>
+                      <span className="item-nota" title={`Nota ${o.nota} de 5`} aria-label={`Nota ${o.nota} de 5`}>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <i key={n} className={n <= o.nota ? "cheia" : ""} />
+                        ))}
                       </span>
-                      <span className="item-nota">{o.nota}</span>
                     </span>
                   </button>
                 </li>
@@ -212,7 +287,12 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
           </ol>
         )}
         <p className="dica-teclado">
-          <span><kbd>j</kbd> <kbd>k</kbd> navegar</span> <span><kbd>a</kbd> avaliando</span> <span><kbd>v</kbd> submeter</span> <span><kbd>d</kbd> descartar</span> <span><kbd>Enter</kbd> abrir</span>
+          <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
+          <span><kbd>a</kbd> avaliando</span>
+          <span><kbd>v</kbd> vamos submeter</span>
+          <span><kbd>d</kbd> descartar</span>
+          <span><kbd>Enter</kbd> abrir o site</span>
+          <span><kbd>/</kbd> buscar</span>
         </p>
       </div>
 
