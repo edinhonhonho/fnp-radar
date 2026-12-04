@@ -60,6 +60,7 @@ Em [aistudio.google.com](https://aistudio.google.com), clique em **Get API key**
    - para o e-mail diário: `SMTP_USUARIO` (o Gmail que envia) e `SMTP_SENHA` (uma [senha de app](https://myaccount.google.com/apppasswords) desse Gmail). Sem eles, o e-mail fica desligado.
 3. Na aba **Variables**, crie:
    - `PAINEL_URL`: o endereço do painel, que entra como link no e-mail
+   - opcional, só para quem não usa Gmail (Brevo, servidor da FNP etc.): `SMTP_HOST`, `SMTP_PORTA` (465 ou 587) e `SMTP_REMETENTE` (o endereço que aparece como remetente)
    - opcional, `RESUMO_PARA`: só para testes. Se preenchida, o e-mail vai apenas para esses endereços (separados por vírgula) em vez da equipe
 
 **E-mail diário.** Depois de cada rodada, se houver novidade, sai um e-mail com as oportunidades novas acima da nota mínima, as notícias com nota 5 e um resumo curto das outras notícias, escrito pela IA. Vai em cópia oculta para todos os membros ativos. Cada pessoa desliga o recebimento clicando na própria foto no painel. Para isso funcionar, rode também `supabase/equipe.sql`.

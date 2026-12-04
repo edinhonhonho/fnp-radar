@@ -48,6 +48,8 @@ class Config:
     smtp_porta: int = field(default_factory=lambda: _int("SMTP_PORTA", 465))
     smtp_usuario: str = field(default_factory=lambda: os.environ.get("SMTP_USUARIO", ""))
     smtp_senha: str = field(default_factory=lambda: os.environ.get("SMTP_SENHA", ""))
+    # Em serviços como o Brevo o usuário de login não é um e-mail; aqui vai o endereço que aparece como remetente.
+    smtp_remetente: str = field(default_factory=lambda: os.environ.get("SMTP_REMETENTE", ""))
     resumo_para: list[str] = field(
         default_factory=lambda: [e.strip() for e in os.environ.get("RESUMO_PARA", "").split(",") if e.strip()]
     )

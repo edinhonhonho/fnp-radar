@@ -48,11 +48,14 @@ jobs:
           MODELO_BUSCA: ${{ vars.MODELO_BUSCA }}
           SMTP_USUARIO: ${{ secrets.SMTP_USUARIO }}
           SMTP_SENHA: ${{ secrets.SMTP_SENHA }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORTA: ${{ vars.SMTP_PORTA }}
+          SMTP_REMETENTE: ${{ vars.SMTP_REMETENTE }}
           RESUMO_PARA: ${{ vars.RESUMO_PARA }}
           PAINEL_URL: ${{ vars.PAINEL_URL }}
         run: |
           # variáveis vazias não devem apagar os padrões do código
-          for v in LLM_API_KEY LLM_BASE_URL MODELO_TRIAGEM MODELO_BUSCA; do
+          for v in LLM_API_KEY LLM_BASE_URL MODELO_TRIAGEM MODELO_BUSCA SMTP_HOST SMTP_PORTA SMTP_REMETENTE; do
             if [ -z "${!v}" ]; then unset "$v"; fi
           done
           if [ "${{ inputs.seco }}" = "true" ]; then python -m radar --seco; else python -m radar; fi

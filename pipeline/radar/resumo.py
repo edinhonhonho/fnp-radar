@@ -255,14 +255,21 @@ def enviar_email(cfg, para: list[str], assunto_txt: str, texto: str, corpo_html:
         return False
     msg = EmailMessage()
     msg["Subject"] = assunto_txt
-    msg["From"] = f"Radar mobilidade <{cfg.smtp_usuario}>"
+    remetente = getattr(cfg, "smtp_remetente", "") or cfg.smtp_usuario
+    msg["From"] = f"Radar mobilidade <{remetente}>"
     # Os endereços vão em cópia oculta: ninguém vê a lista da equipe nem responde para todos.
-    msg["To"] = cfg.smtp_usuario
+    msg["To"] = remetente
     msg["Bcc"] = ", ".join(para)
     msg.set_content(texto)
     msg.add_alternative(corpo_html, subtype="html")
     try:
-        with smtplib.SMTP_SSL(cfg.smtp_host, cfg.smtp_porta, timeout=30) as s:
+        if int(cfg.smtp_porta) == 465:
+            conexao = smtplib.SMTP_SSL(cfg.smtp_host, cfg.smtp_porta, timeout=30)
+        else:
+            # 587 e 2525 (Brevo e outros serviços): conexão normal que passa a ser cifrada com STARTTLS.
+            conexao = smtplib.SMTP(cfg.smtp_host, cfg.smtp_porta, timeout=30)
+            conexao.starttls()
+        with conexao as s:
             s.login(cfg.smtp_usuario, cfg.smtp_senha)
             s.send_message(msg)
         return True
