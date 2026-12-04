@@ -5,6 +5,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from urllib.parse import quote_plus
 
 import feedparser
@@ -268,12 +269,15 @@ def buscar_google_news(cliente: httpx.Client, consulta: str, idioma: str) -> lis
         titulo = limpar_espacos(e.get("title", ""))
         fonte = (e.get("source") or {}).get("title", "")
         resumo = limpar_espacos(BeautifulSoup(e.get("summary", "") or "", "lxml").get_text(" "))
+        publicado = None
+        if e.get("published_parsed"):
+            publicado = datetime(*e["published_parsed"][:6], tzinfo=timezone.utc).isoformat()
         candidatos.append(
             Candidato(
                 url=e.get("link", ""), titulo=titulo, origem="busca", consulta=consulta,
                 # links do Google Notícias não abrem fora do navegador; a triagem usa título e resumo
                 texto=f"Notícia ({fonte}): {titulo}. {resumo}",
-                extra={"noticia": True, "veiculo": fonte},
+                extra={"noticia": True, "veiculo": fonte, "publicado": publicado},
             )
         )
     return [c for c in candidatos if c.url]

@@ -29,7 +29,7 @@ def _ordenar(itens: list[dict]) -> list[dict]:
 
 def markdown(itens: list[dict], estat: dict) -> str:
     linhas = [
-        "## Radar de editais de mobilidade",
+        "## Radar mobilidade",
         "",
         f"Fontes verificadas: {estat.get('fontes_ok', 0)}/{estat.get('fontes', 0)} · "
         f"candidatos avaliados: {estat.get('triados', 0)} · novas oportunidades: {estat.get('novas', 0)} · "
@@ -70,7 +70,7 @@ def html_email(itens: list[dict], painel_url: str) -> str:
         )
     link = f'<p style="font:14px Helvetica,Arial,sans-serif"><a href="{html.escape(painel_url)}">Abrir o painel</a></p>' if painel_url else ""
     return f"""<div style="max-width:640px;margin:0 auto;padding:24px;background:#fafaf7">
-<div style="font:700 12px Helvetica,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#d4401f">Radar de editais · mobilidade</div>
+<div style="font:700 12px Helvetica,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#d4401f">Radar mobilidade · oportunidades</div>
 <h1 style="font:600 26px/1.2 Georgia,serif;margin:8px 0 16px">{len(itens)} oportunidade{'s' if len(itens) != 1 else ''} nova{'s' if len(itens) != 1 else ''} hoje</h1>
 <table style="width:100%;border-collapse:collapse">{''.join(blocos)}</table>{link}</div>"""
 
@@ -86,7 +86,7 @@ def enviar_email(cfg, itens: list[dict]) -> bool:
     if not (cfg.smtp_usuario and cfg.smtp_senha and cfg.resumo_para) or not itens:
         return False
     msg = EmailMessage()
-    msg["Subject"] = f"Radar de editais: {len(itens)} nova(s) oportunidade(s)"
+    msg["Subject"] = f"Radar mobilidade: {len(itens)} nova(s) oportunidade(s)"
     msg["From"] = cfg.smtp_usuario
     msg["To"] = ", ".join(cfg.resumo_para)
     msg.set_content(markdown(itens, {}))

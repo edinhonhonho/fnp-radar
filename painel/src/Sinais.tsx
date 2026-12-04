@@ -48,9 +48,29 @@ export function Sinais({ itens, aoAbrir }: Props) {
       <header className="pagina-cabeca">
         <h1>Sinais</h1>
         <p className="lede">
-          Movimentos de financiadores que ainda não viraram chamada: novos programas, novas cidades, novas rodadas. É aqui que dá para chegar antes.
+          Um sinal é um passo de quem financia que pode virar dinheiro para mobilidade, mas que ainda não tem inscrição aberta. Acompanhar
+          os sinais é o jeito de chegar antes do edital.
         </p>
       </header>
+
+      <section className="definicao-sinal" aria-label="O que conta como sinal">
+        <div>
+          <h2>É sinal</h2>
+          <ul>
+            <li>Um financiador anuncia um programa, fundo ou linha de crédito nova</li>
+            <li>Uma rodada futura é prevista, ou uma nova cidade ou país entra no programa</li>
+            <li>Uma parceria ou compromisso de investimento em cidades é fechado</li>
+          </ul>
+        </div>
+        <div>
+          <h2>Não é sinal</h2>
+          <ul>
+            <li>Chamada com inscrição aberta: vai para <a href="#triagem">Oportunidades</a></li>
+            <li>Lei, obra, tarifa, dado de trânsito, ação de prefeitura ou governo: vai para <a href="#atualidade">Atualidade</a></li>
+          </ul>
+        </div>
+        <p>A pergunta que separa: a notícia é sobre alguém que vai pôr dinheiro em mobilidade? Se é, é sinal.</p>
+      </section>
 
       {ativos.length > 0 && (
         <section className="quem-se-mexe" aria-label="Financiadores mais ativos">

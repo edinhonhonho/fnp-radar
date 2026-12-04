@@ -36,8 +36,8 @@ export function Login({ semAcesso, email, aoSair }: { semAcesso?: boolean; email
       <Padrao />
       <section className="entrada-caixa">
         <img className="entrada-logo" src="/marca/fnp-logo.svg" alt="Frente Nacional de Prefeitas e Prefeitos" />
-        <h1>Radar de editais</h1>
-        <p className="lede">Um agente lê páginas de financiadores e busca na web todo dia, e a IA separa os editais, prêmios e sinais de mobilidade urbana que importam para a equipe.</p>
+        <h1>Radar mobilidade</h1>
+        <p className="lede">Um agente lê páginas de financiadores e busca na web todo dia, e a IA separa editais, prêmios, sinais e notícias de mobilidade urbana e segurança viária que importam para a equipe.</p>
         {semAcesso ? (
           <>
             <p className="erro" role="alert">

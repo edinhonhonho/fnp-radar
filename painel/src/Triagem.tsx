@@ -18,7 +18,7 @@ export interface FiltrosTriagem {
 }
 
 export const FILTROS_PADRAO: FiltrosTriagem = {
-  texto: "", tipos: ["edital", "premio", "sinal"], visao: "abertas", notaMin: 0, tema: "", ordem: "prazo", meus: false,
+  texto: "", tipos: ["edital", "premio"], visao: "abertas", notaMin: 0, tema: "", ordem: "prazo", meus: false,
 };
 
 const ABERTAS: Status[] = ["novo", "avaliando", "vai_submeter"];
@@ -26,10 +26,10 @@ const ABERTAS: Status[] = ["novo", "avaliando", "vai_submeter"];
 const SITUACOES: Array<[Visao, string]> = [
   ["abertas", "Em aberto"],
   ["novo", "Sem decisão"],
-  ["avaliando", "Avaliando ou acompanhando"],
+  ["avaliando", "Avaliando"],
   ["vai_submeter", "Vamos submeter"],
   ["submetido", "Submetidas"],
-  ["descartado", "Descartadas ou sem interesse"],
+  ["descartado", "Descartadas"],
   ["todas", "Todas"],
 ];
 
@@ -87,7 +87,7 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
   const filtradas = useMemo(() => {
     const q = semAcento(filtros.texto.trim());
     const r = itens.filter((o) => {
-      if (!filtros.tipos.includes(o.tipo)) return false;
+      if (o.tipo === "sinal" || !filtros.tipos.includes(o.tipo)) return false;
       if (filtros.visao === "abertas" ? !ABERTAS.includes(o.status) : filtros.visao !== "todas" && o.status !== filtros.visao) return false;
       if (o.nota < filtros.notaMin) return false;
       if (filtros.tema && !o.temas.includes(filtros.tema)) return false;
@@ -160,7 +160,7 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
 
   const f = (v: Partial<FiltrosTriagem>) => setFiltros({ ...filtros, ...v });
   const contagem = (v: Visao) =>
-    itens.filter((o) => (v === "abertas" ? ABERTAS.includes(o.status) : v === "todas" || o.status === v)).length;
+    itens.filter((o) => o.tipo !== "sinal" && (v === "abertas" ? ABERTAS.includes(o.status) : v === "todas" || o.status === v)).length;
   const extras = (filtros.tema ? 1 : 0) + (filtros.notaMin > 0 ? 1 : 0) + (filtros.meus ? 1 : 0);
   const agrupar = filtros.ordem === "prazo";
   const nomeResp = (email: string | null) => {
@@ -174,7 +174,7 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
     <div className="triagem">
       <div className="triagem-lista">
         {guia && (
-          <section className="guia-tipos" aria-label="O que são editais, prêmios e sinais">
+          <section className="guia-tipos" aria-label="O que são editais e prêmios">
             <dl>
               <div>
                 <dt className="tipo-edital">Edital</dt>
@@ -185,8 +185,8 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
                 <dd>Reconhece uma iniciativa que já existe ou já deu resultado. A inscrição também tem prazo e costuma render dinheiro ou visibilidade.</dd>
               </div>
               <div>
-                <dt className="tipo-sinal">Sinal</dt>
-                <dd>Notícia sobre um financiador que ainda não é uma chamada: um programa novo, um anúncio, uma parceria. Não tem inscrição; vale acompanhar porque pode virar edital.</dd>
+                <dt className="tipo-sinal">Sinais</dt>
+                <dd>Anúncios de financiadores que ainda não têm inscrição ficam na seção <a href="#sinais">Sinais</a>. Notícias de política e obras ficam em <a href="#atualidade">Atualidade</a>.</dd>
               </div>
             </dl>
             <div className="guia-tipos-pe">
@@ -205,7 +205,7 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
           />
           <div className="filtros-linha">
             <div className="chips" role="group" aria-label="Tipo">
-              {(["edital", "premio", "sinal"] as Tipo[]).map((t) => (
+              {(["edital", "premio"] as Tipo[]).map((t) => (
                 <button
                   key={t}
                   className={`chip tipo-${t} ${filtros.tipos.includes(t) ? "ligado" : ""}`}

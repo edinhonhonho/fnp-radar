@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { dominio, quandoFoi } from "./formato";
-import type { Busca, Fonte, Perfil } from "./tipos";
+import type { Busca, Fonte, Perfil, Secao } from "./tipos";
 
 export type AbaFontes = "paginas" | "buscas" | "regua";
 
@@ -14,7 +14,8 @@ interface Props {
 }
 
 const ROTULO_FONTE: Record<Fonte["tipo"], string> = { pagina: "Página", agregador: "Agregador", rss: "Feed RSS" };
-const ROTULO_MOTOR: Record<Busca["motor"], string> = { gemini: "Google (via Gemini)", google_news: "Google Notícias", ddg: "DuckDuckGo" };
+const ROTULO_MOTOR: Record<Busca["motor"], string> = { gemini: "Google (via Gemini)", google_news: "Google Notícias", ddg: "DuckDuckGo", camara: "Câmara dos Deputados" };
+const MOTORES_DA_SECAO: Record<Secao, Busca["motor"][]> = { oportunidades: ["gemini", "google_news", "ddg"], atualidade: ["google_news", "camara"] };
 
 function saude(f: Fonte): { classe: string; texto: string } {
   if (!f.ativo) return { classe: "pausada", texto: "Pausada" };
@@ -31,7 +32,7 @@ export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
   const [buscas, setBuscas] = useState<Busca[]>([]);
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [form, setForm] = useState<typeof FONTE_VAZIA & { id?: number }>(FONTE_VAZIA);
-  const [novaBusca, setNovaBusca] = useState({ consulta: "", motor: "gemini" as Busca["motor"], idioma: "pt" as Busca["idioma"] });
+  const [novaBusca, setNovaBusca] = useState({ consulta: "", motor: "gemini" as Busca["motor"], idioma: "pt" as Busca["idioma"], secao: "oportunidades" as Secao });
   const [textoPerfil, setTextoPerfil] = useState("");
   const [extras, setExtras] = useState("");
   const [notaResumo, setNotaResumo] = useState(4);
@@ -224,9 +225,16 @@ export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
               <input value={novaBusca.consulta} placeholder="Ex.: chamada pública ônibus elétrico prefeituras" onChange={(e) => setNovaBusca({ ...novaBusca, consulta: e.target.value })} />
             </label>
             <label className="campo">
+              <span>Para qual seção</span>
+              <select value={novaBusca.secao} onChange={(e) => { const secao = e.target.value as Secao; setNovaBusca({ ...novaBusca, secao, motor: MOTORES_DA_SECAO[secao][0] }); }}>
+                <option value="oportunidades">Oportunidades e sinais</option>
+                <option value="atualidade">Atualidade</option>
+              </select>
+            </label>
+            <label className="campo">
               <span>Onde buscar</span>
               <select value={novaBusca.motor} onChange={(e) => setNovaBusca({ ...novaBusca, motor: e.target.value as Busca["motor"] })}>
-                {Object.entries(ROTULO_MOTOR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {MOTORES_DA_SECAO[novaBusca.secao].map((k) => <option key={k} value={k}>{ROTULO_MOTOR[k]}</option>)}
               </select>
             </label>
             <label className="campo">
@@ -241,10 +249,15 @@ export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
           </form>
           )}
           <p className="ajuda">
-            Google (via Gemini) acha páginas de editais; Google Notícias é melhor para sinais. A cota gratuita do Gemini cobre bem até umas 40 buscas por dia.
+            Google (via Gemini) acha páginas de editais; Google Notícias é melhor para sinais e para a Atualidade. Na Câmara dos Deputados,
+            escreva uma palavra-chave: o robô traz os projetos apresentados na última semana. Em Google Notícias, <code>site:gov.br</code> limita a
+            busca a sites de governo.
           </p>
+          {(["oportunidades", "atualidade"] as Secao[]).map((sec) => (
+          <section key={sec} className="buscas-secao">
+          <h3>{sec === "oportunidades" ? "Para Oportunidades e Sinais" : "Para Atualidade"}</h3>
           <ul className="lista-buscas">
-            {buscas.map((b) => (
+            {buscas.filter((b) => (b.secao ?? "oportunidades") === sec).map((b) => (
               <li key={b.id} className={b.ativo ? "" : "inativa"}>
                 <span className="consulta">{b.consulta}</span>
                 <span className="motor">{ROTULO_MOTOR[b.motor]}, {{ pt: "português", en: "inglês", es: "espanhol" }[b.idioma]}</span>
@@ -259,6 +272,8 @@ export function Fontes({ aba, podeEditar, eu, aoErro, aoAviso }: Props) {
               </li>
             ))}
           </ul>
+          </section>
+          ))}
         </>
       )}
 

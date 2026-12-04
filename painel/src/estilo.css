@@ -1,4 +1,4 @@
-/* Radar de editais, na identidade visual da FNP (manual de nov/2023).
+/* Radar mobilidade, na identidade visual da FNP (manual de nov/2023).
    Marinho e azul da marca na moldura, amarelo e verde do símbolo de igualdade
    para os achados, e os traços arredondados do pattern da FNP como pontos do radar. */
 
@@ -385,7 +385,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
 
 /* ------------------------------------------------------------------ triagem */
 .conteudo.tela-triagem { max-width: none; padding: 0; }
-.triagem { display: grid; grid-template-columns: minmax(360px, 460px) 1fr; height: calc(100vh - 61px); }
+.triagem { display: grid; grid-template-columns: minmax(360px, 460px) 1fr; height: calc(100vh - 61px - 45px); }
 .triagem-lista { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--linha); background: var(--painel); }
 .filtros { padding: 16px 18px 12px; display: grid; gap: 12px; border-bottom: 1px solid var(--linha); }
 .tela-triagem .faixa-demo { display: none; }
@@ -671,7 +671,9 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
   .atalho-paleta span { display: none; }
   .conteudo { padding: 24px 16px 60px; }
   .varredura { padding: 12px; }
-  .triagem { grid-template-columns: 1fr; height: calc(100vh - 105px); }
+  .triagem { grid-template-columns: 1fr; height: calc(100vh - 105px - 45px); }
+  .subabas { top: 105px; padding: 0 16px; }
+  .subabas-dica { display: none; }
   .triagem-detalhe { display: none; }
   .triagem-detalhe.aberto-movel { display: block; position: fixed; inset: 0; z-index: 35; padding: 20px 18px 40px; background: var(--fundo); }
   .voltar-movel { display: inline-block; border: 0; background: none; color: var(--edital); padding: 0 0 14px; }
@@ -711,3 +713,115 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
 .guia-tipos dd { margin: 0; line-height: 1.45; }
 .guia-tipos-pe { display: flex; justify-content: flex-end; margin-top: 8px; }
 .guia-tipos-pe button, .guia-abrir { border: 0; background: none; padding: 4px 2px; font-size: var(--t-12); font-weight: 700; color: var(--azul); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ------------------------------------------------------------------ subseções de Oportunidades */
+.subabas {
+  position: sticky; top: 61px; z-index: 25; display: flex; align-items: center; gap: 4px; height: 45px;
+  padding: 0 40px; background: var(--painel); border-bottom: 1px solid var(--linha);
+}
+.subabas a {
+  display: inline-flex; align-items: center; gap: 8px; height: 100%; padding: 0 12px; text-decoration: none;
+  font-size: var(--t-14); font-weight: 700; color: var(--texto-2); border-bottom: 3px solid transparent; margin-bottom: -1px;
+}
+.subabas a:hover { color: var(--texto); }
+.subabas a[aria-current="page"] { color: var(--marinho); border-bottom-color: var(--marinho); }
+.subabas .contador { font-family: var(--fonte); font-size: 11px; }
+.subabas-dica { margin-left: auto; font-size: var(--t-12); color: var(--texto-3); }
+
+/* ------------------------------------------------------------------ sinais: definição */
+.definicao-sinal {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px 32px; max-width: 900px; margin: -8px 0 40px;
+  padding: 20px 24px; border-radius: var(--raio-g); background: var(--painel); border: 1px solid var(--linha);
+}
+.definicao-sinal h2 { font-size: var(--t-14); font-weight: 800; margin: 0 0 6px; }
+.definicao-sinal div:first-child h2 { color: var(--verde); }
+.definicao-sinal div:nth-child(2) h2 { color: var(--texto-2); }
+.definicao-sinal ul { margin: 0; padding-left: 18px; font-size: var(--t-14); color: var(--texto-2); line-height: 1.5; }
+.definicao-sinal li { margin-bottom: 4px; }
+.definicao-sinal p { grid-column: 1 / -1; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--linha); font-size: var(--t-14); font-weight: 700; color: var(--texto); }
+
+/* ------------------------------------------------------------------ atualidade */
+.atualidade { --federal: #103758; --estadual: #eeaf19; --estadual-texto: #8a6300; --municipal: #1c8846; --internacional: #7d8ca6; }
+.atualidade-corpo { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 48px; align-items: start; }
+.atualidade-filtros {
+  position: sticky; top: 85px; display: grid; gap: 22px; max-height: calc(100vh - 105px); overflow-y: auto; padding: 2px 6px 24px 2px;
+}
+.atualidade-filtros fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; min-width: 0; }
+.atualidade-filtros legend { display: flex; justify-content: space-between; align-items: baseline; width: 100%; padding: 0; margin-bottom: 8px; font-size: var(--t-12); font-weight: 800; color: var(--texto-3); }
+.atualidade-filtros .limpar { border: 0; background: none; padding: 0; font-size: var(--t-12); font-weight: 700; color: var(--azul); text-decoration: underline; text-underline-offset: 3px; }
+.opcoes { display: grid; gap: 2px; }
+.opcao {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: none;
+  font-size: var(--t-14); font-weight: 600; color: var(--texto-2); text-align: left;
+}
+.opcao span { margin-left: auto; font-size: var(--t-12); font-variant-numeric: tabular-nums; color: var(--texto-3); }
+.opcao:hover { background: var(--painel-2); color: var(--texto); }
+.opcao[aria-pressed="true"] { background: var(--marinho); color: #fff; }
+.opcao[aria-pressed="true"] span { color: #ffffffb3; }
+.opcao i { width: 14px; height: 6px; border-radius: 3px; flex: none; }
+.esfera-federal i { background: var(--federal); }
+.esfera-estadual i { background: var(--estadual); }
+.esfera-municipal i { background: var(--municipal); }
+.esfera-internacional i { background: var(--internacional); }
+.opcao[aria-pressed="true"] i { box-shadow: 0 0 0 2px #fff; }
+
+.mapa-uf { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(8, 30px); gap: 3px; }
+.mapa-uf button {
+  --forca: 0; border: 0; border-radius: 7px; padding: 0; font-size: 10.5px; font-weight: 800; letter-spacing: .02em;
+  background: color-mix(in srgb, var(--azul) calc(var(--forca) * 100%), var(--painel-2)); color: var(--texto-3);
+}
+.mapa-uf button.com { color: var(--marinho); }
+.mapa-uf button.escuro { color: #fff; }
+.mapa-uf button:disabled { cursor: default; opacity: .7; }
+.mapa-uf button:hover:not(:disabled) { outline: 2px solid var(--marinho); outline-offset: 1px; }
+.mapa-uf button.marcado { background: var(--amarelo); color: var(--marinho); outline: 2px solid var(--marinho); outline-offset: 1px; }
+.periodo { display: flex; border: 1px solid var(--linha-forte); border-radius: 99px; padding: 3px; background: var(--painel); }
+.periodo button { flex: 1; border: 0; background: none; border-radius: 99px; padding: 6px 8px; font-size: var(--t-12); font-weight: 700; color: var(--texto-2); }
+.periodo button[aria-checked="true"] { background: var(--marinho); color: #fff; }
+
+.noticias { min-width: 0; max-width: 780px; }
+.noticias-conta { display: flex; align-items: baseline; gap: 12px; font-size: var(--t-14); color: var(--texto-2); margin-bottom: 8px; }
+.noticias-dia { margin-top: 24px; }
+.noticias-dia h2 { position: sticky; top: 61px; z-index: 2; padding: 10px 0 8px; background: var(--fundo); font-size: var(--t-14); font-weight: 800; color: var(--texto); border-bottom: 1px solid var(--linha); }
+.noticias-dia ol { list-style: none; margin: 0; padding: 0; }
+.noticia {
+  position: relative; display: grid; gap: 6px; padding: 18px 120px 18px 0; border-bottom: 1px solid var(--linha);
+}
+.noticia-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--t-12); font-weight: 700; color: var(--texto-2); }
+.noticia-esfera { display: inline-flex; align-items: center; gap: 7px; }
+.noticia-esfera::before { content: ""; width: 14px; height: 6px; border-radius: 3px; background: var(--internacional); }
+.esfera-federal .noticia-esfera { color: var(--federal); }
+.esfera-federal .noticia-esfera::before { background: var(--federal); }
+.esfera-estadual .noticia-esfera { color: var(--estadual-texto); }
+.esfera-estadual .noticia-esfera::before { background: var(--estadual); }
+.esfera-municipal .noticia-esfera { color: var(--municipal); }
+.esfera-municipal .noticia-esfera::before { background: var(--municipal); }
+.noticia-lugar { color: var(--texto); }
+.noticia-cat { padding: 2px 9px; border-radius: 99px; background: var(--painel-2); color: var(--texto-2); font-weight: 700; }
+.noticia-cat.cat-norma { background: var(--marinho); color: #fff; }
+.noticia h3 { margin: 0; font-size: var(--t-20); line-height: 1.3; font-weight: 800; letter-spacing: -0.01em; text-wrap: pretty; }
+.noticia h3 a { color: var(--texto); text-decoration: none; }
+.noticia h3 a:hover { color: var(--azul); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.noticia h3 a::after { content: " ↗"; font-size: .7em; color: var(--texto-3); }
+.noticia-resumo { margin: 0; color: var(--texto-2); line-height: 1.55; max-width: 66ch; }
+.noticia-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 2px 0 0; font-size: var(--t-12); color: var(--texto-3); }
+.noticia-eco { font-weight: 700; color: var(--texto-2); }
+.noticia-destaque {
+  position: absolute; top: 18px; right: 0; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 9px;
+  border: 1px solid var(--linha-forte); border-radius: 99px; background: var(--painel); font-size: var(--t-12); font-weight: 700; color: var(--texto-2);
+}
+.noticia-destaque svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.noticia-destaque:hover:not(:disabled) { border-color: var(--marinho); color: var(--marinho); }
+.noticia-destaque[aria-pressed="true"] { background: var(--amarelo); border-color: var(--amarelo); color: var(--marinho); }
+.noticia-destaque[aria-pressed="true"] svg { fill: currentColor; }
+.noticia-destaque:disabled { cursor: default; }
+.buscas-secao h3 { font-size: var(--t-14); font-weight: 800; margin: 24px 0 8px; }
+@media (max-width: 860px) {
+  .atualidade-corpo { grid-template-columns: 1fr; gap: 24px; }
+  .atualidade-filtros { position: static; max-height: none; overflow: visible; }
+  .mapa-uf { max-width: 300px; }
+  .definicao-sinal { grid-template-columns: 1fr; }
+  .noticia { padding-right: 0; }
+  .noticia-destaque { position: static; justify-self: start; margin-top: 4px; }
+  .noticias-dia h2 { top: 105px; }
+}

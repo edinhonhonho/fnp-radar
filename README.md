@@ -1,6 +1,12 @@
-# Radar de editais de mobilidade
+# Radar mobilidade
 
-Todo dia de manhã, um robô lê as páginas de financiadores, agregadores, feeds e buscas abertas. Ele usa um modelo de linguagem para separar o que é edital, prêmio ou sinal, dá uma nota de 0 a 5 conforme a régua da equipe, remove duplicados e guarda tudo num banco. A equipe acompanha e decide pelo painel.
+Painel da equipe de mobilidade da FNP com três seções:
+
+- **Oportunidades:** editais e prêmios com inscrição, num radar de prazos e numa triagem para a equipe decidir.
+- **Sinais:** passos de financiadores que podem virar dinheiro para mobilidade, mas ainda sem inscrição aberta.
+- **Atualidade:** notícias de mobilidade urbana e segurança viária na imprensa, nos sites de governo e no Congresso, separadas em federal, estadual e municipal, com estado e cidade.
+
+Todo dia de manhã, um robô lê as páginas de financiadores, agregadores, feeds e buscas abertas. Ele usa um modelo de linguagem para separar o que é edital, prêmio ou sinal, dá uma nota de 0 a 5 conforme a régua da equipe, remove duplicados e guarda tudo num banco. Na mesma rodada, ele busca as notícias do dia, junta a mesma notícia publicada em vários veículos e classifica cada uma por esfera, estado, município e tema.
 
 Custo: zero, usando apenas planos gratuitos (veja "Limites dos planos gratuitos" no fim).
 
@@ -27,7 +33,7 @@ GitHub Actions (todo dia, 7h17)        Supabase (banco + login)        Vercel (p
 
 1. Em [supabase.com](https://supabase.com), crie um projeto novo no plano Free (o plano grátis permite 2 projetos ativos).
 2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/schema.sql` e rode.
-3. Rode também `supabase/seed.sql`, depois `supabase/login-google.sql` e por fim `supabase/somente-admin-edita.sql`, cada um numa query nova.
+3. Rode também `supabase/seed.sql`, depois `supabase/login-google.sql`, `supabase/somente-admin-edita.sql` e por fim `supabase/atualidade.sql`, cada um numa query nova. Quem já tinha o banco montado só precisa rodar `supabase/atualidade.sql`.
 4. Login só com Google e só para contas @fnp.org.br:
    - no Google Cloud, crie um cliente OAuth do tipo **Aplicativo da Web** com o URI de redirecionamento `https://<seu-projeto>.supabase.co/auth/v1/callback`;
    - no Supabase, em **Authentication → Sign In / Providers**, ligue **Google** com o Client ID e o Client Secret, e desligue **Email**;
@@ -55,7 +61,7 @@ Em [aistudio.google.com](https://aistudio.google.com), clique em **Get API key**
 3. Na aba **Variables**, crie (todas opcionais):
    - `RESUMO_PARA`: e-mails que recebem o resumo, separados por vírgula
    - `PAINEL_URL`: o endereço do painel, que entra como link no e-mail
-4. Em **Actions → Radar diário de editais → Run workflow**, marque **Teste sem gravar no banco** e rode. Confira o resumo da execução. Depois rode sem marcar a opção. A partir daí ele roda sozinho todo dia às 7h17 (horário de Brasília).
+4. Em **Actions → Radar mobilidade diário → Run workflow**, marque **Teste sem gravar no banco** e rode. Confira o resumo da execução. Depois rode sem marcar a opção. A partir daí ele roda sozinho todo dia às 7h17 (horário de Brasília).
 
 A primeira execução cria a "linha de base" de cada página. A partir da segunda, ela compara os links com os do dia anterior, e só o que for novo segue para avaliação.
 
@@ -71,13 +77,15 @@ Quem tem conta Google @fnp.org.br entra sozinho na equipe no primeiro acesso, e 
 
 ## Uso no dia a dia
 
-- **Radar:** o centro é hoje e a distância até o centro é o tempo até o prazo. Cada traço é um edital ou prêmio, o comprimento é a nota, e cada financiador fica sempre na mesma direção. O círculo rosado marca os próximos 14 dias. Embaixo, a conta do que ficou fora do radar e por quê.
-- **Triagem:** a lista de tudo o que o robô achou, separada por faixa de prazo. `↑`/`↓` (ou `j`/`k`) navegam, `Enter` abre o site e `/` busca. Admins também mudam a situação pelo teclado: `a` avaliando, `v` vamos submeter, `s` submetido, `d` descartado, `n` novo.
-- **Sinais:** anúncios de financiadores que ainda não viraram chamada. Têm situações próprias: Novo, Acompanhando e Sem interesse.
+- **Oportunidades, Panorama:** o centro é hoje e a distância até o centro é o tempo até o prazo. Cada traço é um edital ou prêmio, o comprimento é a nota, e cada financiador fica sempre na mesma direção. O círculo rosado marca os próximos 14 dias. Embaixo, a conta do que ficou fora do radar e por quê.
+- **Oportunidades, Triagem:** a lista de editais e prêmios que o robô achou, separada por faixa de prazo. `↑`/`↓` (ou `j`/`k`) navegam, `Enter` abre o site e `/` busca. Admins também mudam a situação pelo teclado: `a` avaliando, `v` vamos submeter, `s` submetido, `d` descartado, `n` novo.
+- **Sinais:** um sinal é um passo de quem financia (programa ou fundo novo, rodada prevista, cidade nova, parceria) que ainda não tem inscrição. A pergunta que separa sinal de notícia: alguém vai pôr dinheiro em mobilidade? Admins marcam Acompanhar ou Sem interesse.
+- **Atualidade:** notícias por dia, com filtro por esfera (federal, estadual, municipal, outros países), fonte (imprensa, governo, leis e normas), estado no mapa, cidade, tema e período. "Em N veículos" mostra quando a mesma notícia saiu em vários lugares. Admins marcam destaques, por exemplo para montar um clipping.
+  - De onde vêm: buscas no Google Notícias (inclusive `site:gov.br` para sites de governo) e projetos de lei apresentados na Câmara dos Deputados na última semana, pelos dados abertos da Câmara. As buscas ficam em Configurações > Buscas diárias, separadas por seção.
 - **Configurações:** páginas monitoradas, buscas diárias, régua de avaliação (o texto que a IA usa para dar nota), execuções do robô e o calendário de quando cada financiador abriu oportunidades.
-- `Ctrl K` (ou `Cmd K`) procura qualquer oportunidade ou leva a qualquer tela. `g` seguido de `r`, `t`, `s` ou `c` troca de tela.
+- `Ctrl K` (ou `Cmd K`) procura qualquer oportunidade ou leva a qualquer tela. `g` seguido de `o` (panorama), `t` (triagem), `s` (sinais), `a` (atualidade) ou `c` (configurações) troca de tela.
 
-**Quem pode mudar o quê:** todo mundo da equipe vê tudo. Só admins mudam situação, responsável, anotações, fontes, buscas e a régua. O banco garante isso, não só o painel.
+**Quem pode mudar o quê:** todo mundo da equipe vê tudo. Só admins mudam situação, responsável, anotações, destaques, fontes, buscas e a régua. O banco garante isso, não só o painel.
 
 **Dica para ampliar a busca de graça:** crie um [Alerta do Google](https://www.google.com/alerts) (por exemplo `"chamada pública" mobilidade`), escolha a entrega por **Feed RSS** e cole o link em Fontes como **Feed RSS**.
 

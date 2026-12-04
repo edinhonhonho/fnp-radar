@@ -1,5 +1,5 @@
 // Dados FICTÍCIOS para o modo demonstração (quando o painel abre sem Supabase configurado).
-import type { Busca, Execucao, Fonte, Historico, Membro, Oportunidade, Perfil, Status, Tipo } from "./tipos";
+import type { Busca, Categoria, Escopo, Execucao, Fonte, Historico, Membro, Noticia, Oportunidade, Perfil, Status, Tipo } from "./tipos";
 
 const hoje = new Date();
 const dia = (n: number) => new Date(hoje.getTime() + n * 86400000);
@@ -61,7 +61,50 @@ const buscas: Busca[] = [
   { id: 1, consulta: "edital aberto mobilidade urbana para municípios brasileiros", motor: "gemini", idioma: "pt", ativo: true, criado_por: "seed" },
   { id: 2, consulta: "call for proposals urban mobility cities Latin America", motor: "gemini", idioma: "en", ativo: true, criado_por: "seed" },
   { id: 3, consulta: "edital mobilidade urbana", motor: "google_news", idioma: "pt", ativo: true, criado_por: "seed" },
+  { id: 4, consulta: "mobilidade urbana", motor: "google_news", idioma: "pt", secao: "atualidade", ativo: true, criado_por: "seed" },
+  { id: 5, consulta: "segurança viária", motor: "google_news", idioma: "pt", secao: "atualidade", ativo: true, criado_por: "seed" },
+  { id: 6, consulta: "trânsito site:gov.br", motor: "google_news", idioma: "pt", secao: "atualidade", ativo: true, criado_por: "seed" },
+  { id: 7, consulta: "trânsito", motor: "camara", idioma: "pt", secao: "atualidade", ativo: true, criado_por: "seed" },
 ];
+
+let nseq = 1;
+function nt(
+  horasAtras: number, escopo: Escopo, categoria: Categoria, titulo: string, resumo: string, veiculo: string,
+  uf: string | null, municipio: string | null, temas: string[], nota: number, extra: Partial<Noticia> = {},
+): Noticia {
+  const quando = iso(new Date(hoje.getTime() - horasAtras * 3600000));
+  return {
+    id: nseq++, titulo, url: "https://exemplo.org/noticia", veiculo, publicado_em: quando, resumo, categoria, escopo,
+    uf, municipio, temas, nota, ocorrencias: 1, destaque: false, destacado_por: null, descoberto_em: quando, ...extra,
+  };
+}
+
+// Notícias FICTÍCIAS: os lugares são reais, os fatos não.
+const noticias: Noticia[] = [
+  nt(3, "federal", "norma", "Projeto de lei propõe limite de 30 km/h em vias locais de áreas urbanas", "A proposta altera o Código de Trânsito para reduzir a velocidade padrão em ruas locais e deixa aos municípios a sinalização das exceções.", "Câmara dos Deputados", null, null, ["seguranca_viaria"], 5, { ocorrencias: 4, destaque: true, destacado_por: "edinho@fnp.org.br" }),
+  nt(5, "municipal", "imprensa", "Recife amplia faixas exclusivas de ônibus no centro", "A prefeitura implantou mais 6 km de faixas e promete reduzir em 10 minutos o tempo das linhas que cruzam a região central.", "Jornal Exemplo", "PE", "Recife", ["transporte_coletivo"], 3, { ocorrencias: 2 }),
+  nt(7, "federal", "governo", "Ministério divulga resultado da seleção de projetos de mobilidade para cidades médias", "A lista inclui corredores de ônibus e ciclovias em 42 municípios; os contratos devem ser assinados até março.", "gov.br (exemplo)", null, null, ["transporte_coletivo", "mobilidade_ativa"], 5, { ocorrencias: 3 }),
+  nt(9, "estadual", "governo", "Governo de Minas abre consulta sobre nova rede metropolitana de ônibus", "A consulta pública vai até o fim do mês e prevê integração tarifária entre 34 municípios da região metropolitana.", "Agência Minas (exemplo)", "MG", null, ["transporte_coletivo", "planejamento_urbano"], 4),
+  nt(20, "municipal", "imprensa", "Fortaleza registra queda de mortes no trânsito pelo terceiro ano", "Os dados da prefeitura atribuem a queda à redução de velocidade em avenidas e à fiscalização eletrônica.", "Portal Cidade Exemplo", "CE", "Fortaleza", ["seguranca_viaria"], 4, { destaque: true, destacado_por: "ana@fnp.org.br" }),
+  nt(22, "municipal", "imprensa", "Curitiba testa ônibus elétricos em duas linhas do expresso", "Os veículos rodam em fase de testes por 90 dias antes de uma possível compra de frota.", "Jornal Exemplo", "PR", "Curitiba", ["eletromobilidade", "transporte_coletivo"], 3),
+  nt(26, "estadual", "norma", "Assembleia aprova gratuidade no metrô para estudantes da rede pública", "O projeto segue para sanção e beneficia cerca de 200 mil alunos, com custo coberto pelo tesouro estadual.", "Diário Exemplo", "SP", null, ["transporte_coletivo"], 3),
+  nt(30, "municipal", "governo", "Prefeitura de Belo Horizonte lança plano de calçadas acessíveis", "O plano prioriza rotas até escolas e postos de saúde e define padrão único de piso.", "Prefeitura de Belo Horizonte (exemplo)", "MG", "Belo Horizonte", ["mobilidade_ativa"], 3),
+  nt(34, "federal", "norma", "Contran publica resolução sobre fiscalização de patinetes elétricos", "A norma define equipamentos obrigatórios e deixa aos municípios as regras de circulação em calçadas e ciclovias.", "gov.br (exemplo)", null, null, ["seguranca_viaria", "mobilidade_ativa"], 4, { ocorrencias: 2 }),
+  nt(46, "municipal", "imprensa", "Porto Alegre discute subsídio para segurar a tarifa de 2027", "A câmara municipal avalia o repasse proposto pela prefeitura; empresas pedem reajuste acima da inflação.", "Jornal Exemplo", "RS", "Porto Alegre", ["transporte_coletivo"], 4),
+  nt(50, "municipal", "imprensa", "Salvador inaugura trecho de ciclovia na orla", "São 4 km ligando dois bairros e o terminal de ônibus, com paraciclos e iluminação.", "Portal Cidade Exemplo", "BA", "Salvador", ["mobilidade_ativa"], 2),
+  nt(54, "estadual", "imprensa", "Rio de Janeiro anuncia nova concessão de trens urbanos", "O edital da concessão deve sair no primeiro semestre e prevê troca de toda a frota em oito anos.", "Diário Exemplo", "RJ", null, ["transporte_coletivo"], 3),
+  nt(70, "federal", "imprensa", "Estudo nacional mostra que motociclistas são metade das mortes no trânsito urbano", "O levantamento cruza dados de saúde de 2015 a 2025 e aponta crescimento maior nas cidades médias do Nordeste.", "Revista Exemplo", null, null, ["seguranca_viaria"], 4, { ocorrencias: 3 }),
+  nt(75, "municipal", "imprensa", "Goiânia reorganiza linhas e cria terminais de integração em bairros", "A mudança começa em janeiro e reduz o número de linhas que passam pelo centro.", "Jornal Exemplo", "GO", "Goiânia", ["transporte_coletivo", "planejamento_urbano"], 3),
+  nt(80, "municipal", "imprensa", "Campinas adota tarifa zero aos domingos", "A medida vale por seis meses e será avaliada com dados de bilhetagem.", "Portal Cidade Exemplo", "SP", "Campinas", ["transporte_coletivo"], 3),
+  nt(96, "federal", "norma", "Senado analisa marco legal do transporte público coletivo", "O relator apresentou parecer com fundo nacional de custeio e regras de transparência para contratos de ônibus.", "Senado (exemplo)", null, null, ["transporte_coletivo"], 5, { ocorrencias: 5 }),
+  nt(100, "municipal", "imprensa", "Manaus amplia rede de semáforos inteligentes", "A prefeitura conectou 120 cruzamentos à central e promete reduzir o tempo de espera de pedestres.", "Jornal Exemplo", "AM", "Manaus", ["dados_tecnologia"], 2),
+  nt(120, "estadual", "governo", "Governo do Ceará entrega estudo do VLT metropolitano", "O estudo indica a ligação entre o aeroporto e o centro como primeira etapa.", "Governo do Ceará (exemplo)", "CE", null, ["transporte_coletivo"], 3),
+  nt(150, "municipal", "imprensa", "Florianópolis estuda pedágio urbano na ponte", "A ideia ainda está em discussão técnica e enfrenta resistência de comerciantes.", "Diário Exemplo", "SC", "Florianópolis", ["planejamento_urbano"], 3),
+  nt(170, "internacional", "imprensa", "Bogotá conclui primeira linha de metrô elevado", "A obra serve de referência para cidades latino-americanas que estudam financiamento misto.", "Revista Exemplo", null, null, ["transporte_coletivo"], 2),
+  nt(200, "municipal", "governo", "Prefeitura de São Paulo publica balanço das faixas azuis para motos", "Segundo a prefeitura, as vias com faixa azul tiveram menos sinistros graves no último ano.", "Prefeitura de São Paulo (exemplo)", "SP", "São Paulo", ["seguranca_viaria"], 4),
+  nt(260, "estadual", "imprensa", "Pará anuncia BRT metropolitano em Belém", "As obras devem começar no segundo semestre, com recursos estaduais e financiamento externo.", "Jornal Exemplo", "PA", null, ["transporte_coletivo"], 3),
+];
+
 
 const perfil: Perfil = {
   id: 1, texto: "Equipe de mobilidade urbana que trabalha com prefeituras brasileiras. (Texto de demonstração.)",
@@ -78,7 +121,7 @@ const membros: Membro[] = [
 const execucoes: Execucao[] = Array.from({ length: 10 }, (_, i) => ({
   id: 100 - i, iniciado_em: iso(dia(-i)), terminado_em: iso(new Date(dia(-i).getTime() + 9 * 60000)),
   status: i === 3 ? "parcial" : "ok",
-  estatisticas: { fontes: 13, fontes_ok: i === 3 ? 11 : 12, buscas: 16, candidatos: 40 - i * 2, triados: 38 - i * 2, novas: (i * 7) % 5, duplicadas: i % 3, descartados: 30 - i },
+  estatisticas: { fontes: 13, fontes_ok: i === 3 ? 11 : 12, buscas: 16, candidatos: 40 - i * 2, triados: 38 - i * 2, novas: (i * 7) % 5, atualidade_novas: 14 - i, atualidade_buscas: 19, duplicadas: i % 3, descartados: 30 - i },
   log: i === 3 ? "Busca [gemini] ... falhou: HTTP 429 (cota do dia)" : "Fim: ok",
 }));
 
@@ -88,7 +131,12 @@ const historico: Historico[] = [
 ];
 
 export const demo = {
-  oportunidades, fontes, buscas, perfil, membros, execucoes, historico,
+  oportunidades, fontes, buscas, perfil, membros, execucoes, historico, noticias,
+  destacar(id: number, destaque: boolean): Noticia {
+    const n = noticias.find((x) => x.id === id)!;
+    Object.assign(n, { destaque, destacado_por: destaque ? "edinho@fnp.org.br" : null });
+    return { ...n };
+  },
   atualizar(id: number, v: Partial<Oportunidade>): Oportunidade {
     const o = oportunidades.find((x) => x.id === id)!;
     for (const [campo, valor] of Object.entries(v)) {

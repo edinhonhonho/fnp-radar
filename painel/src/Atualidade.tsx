@@ -1,0 +1,312 @@
+import { useMemo, useState } from "react";
+import { api } from "./api";
+import { semAcento } from "./formato";
+import { NOME_UF, ROTULO_CATEGORIA, ROTULO_ESCOPO, ROTULO_TEMA, type Categoria, type Escopo, type Noticia } from "./tipos";
+
+interface Props {
+  noticias: Noticia[] | null;
+  setNoticias: (fn: (lista: Noticia[]) => Noticia[]) => void;
+  podeEditar: boolean;
+  aoErro: (msg: string) => void;
+}
+
+// Brasil em grade: cada estado é uma casa, na posição aproximada do mapa (coluna, linha).
+const GRADE: Array<[string, number, number]> = [
+  ["RR", 2, 0], ["AP", 4, 0],
+  ["AM", 1, 1], ["PA", 3, 1], ["MA", 4, 1], ["CE", 5, 1], ["RN", 6, 1],
+  ["AC", 0, 2], ["RO", 1, 2], ["MT", 2, 2], ["TO", 3, 2], ["PI", 4, 2], ["PE", 5, 2], ["PB", 6, 2],
+  ["MS", 2, 3], ["GO", 3, 3], ["DF", 4, 3], ["BA", 5, 3], ["AL", 6, 3],
+  ["SP", 3, 4], ["MG", 4, 4], ["ES", 5, 4], ["SE", 6, 4],
+  ["PR", 2, 5], ["RJ", 4, 5],
+  ["SC", 2, 6],
+  ["RS", 2, 7],
+];
+
+const ESFERAS: Escopo[] = ["federal", "estadual", "municipal", "internacional"];
+const CATEGORIAS: Categoria[] = ["imprensa", "governo", "norma"];
+const PERIODOS = [7, 30, 90];
+
+const fmtDia = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+const fmtHora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+function quando(n: Noticia): Date {
+  return new Date(n.publicado_em ?? n.descoberto_em);
+}
+
+function rotuloDia(d: Date): string {
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const dia = new Date(d);
+  dia.setHours(0, 0, 0, 0);
+  const dif = Math.round((hoje.getTime() - dia.getTime()) / 86400000);
+  if (dif <= 0) return "Hoje";
+  if (dif === 1) return "Ontem";
+  const t = fmtDia.format(d);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function lugar(n: Noticia): string | null {
+  if (n.municipio && n.uf) return `${n.municipio}, ${n.uf}`;
+  if (n.uf) return NOME_UF[n.uf] ?? n.uf;
+  return null;
+}
+
+interface Filtros {
+  texto: string;
+  esferas: Escopo[];
+  categorias: Categoria[];
+  uf: string;
+  municipio: string;
+  tema: string;
+  dias: number;
+  destaques: boolean;
+}
+
+const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", tema: "", dias: 30, destaques: false };
+
+export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props) {
+  const [f, setF] = useState<Filtros>(PADRAO);
+  const mudar = (v: Partial<Filtros>) => setF((x) => ({ ...x, ...v }));
+
+  // Primeiro o período e a busca; as contagens dos filtros saem daqui, para mostrar quanto cada opção traria.
+  const base = useMemo(() => {
+    if (!noticias) return [];
+    const limite = Date.now() - f.dias * 86400000;
+    const termo = semAcento(f.texto.trim());
+    return noticias.filter((n) => {
+      if (quando(n).getTime() < limite) return false;
+      if (f.destaques && !n.destaque) return false;
+      if (f.tema && !n.temas.includes(f.tema)) return false;
+      if (termo && !semAcento(`${n.titulo} ${n.resumo ?? ""} ${n.veiculo ?? ""} ${n.municipio ?? ""}`).includes(termo)) return false;
+      return true;
+    });
+  }, [noticias, f.dias, f.destaques, f.tema, f.texto]);
+
+  const passa = (n: Noticia, ignorar: "esfera" | "categoria" | "uf" | null) =>
+    (ignorar === "esfera" || f.esferas.length === 0 || f.esferas.includes(n.escopo)) &&
+    (ignorar === "categoria" || f.categorias.length === 0 || f.categorias.includes(n.categoria)) &&
+    (ignorar === "uf" || !f.uf || n.uf === f.uf) &&
+    (ignorar === "uf" || !f.municipio || n.municipio === f.municipio);
+
+  const lista = useMemo(
+    () => base.filter((n) => passa(n, null)).sort((a, b) => quando(b).getTime() - quando(a).getTime()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [base, f.esferas, f.categorias, f.uf, f.municipio],
+  );
+
+  const contar = <K extends string>(chaves: K[], campo: (n: Noticia) => K, ignorar: "esfera" | "categoria") => {
+    const c = Object.fromEntries(chaves.map((k) => [k, 0])) as Record<K, number>;
+    for (const n of base) if (passa(n, ignorar) && campo(n) in c) c[campo(n)]++;
+    return c;
+  };
+  const porEsfera = contar(ESFERAS, (n) => n.escopo, "esfera");
+  const porCategoria = contar(CATEGORIAS, (n) => n.categoria, "categoria");
+  const porUf = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const n of base) if (n.uf && passa(n, "uf")) c[n.uf] = (c[n.uf] ?? 0) + 1;
+    return c;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, f.esferas, f.categorias]);
+  const maxUf = Math.max(1, ...Object.values(porUf));
+  const cidades = useMemo(() => {
+    if (!f.uf) return [];
+    const c = new Map<string, number>();
+    for (const n of base) if (n.uf === f.uf && n.municipio && passa(n, "uf")) c.set(n.municipio, (c.get(n.municipio) ?? 0) + 1);
+    return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, f.uf, f.esferas, f.categorias]);
+
+  const grupos = useMemo(() => {
+    const g: Array<[string, Noticia[]]> = [];
+    for (const n of lista) {
+      const r = rotuloDia(quando(n));
+      const ultimo = g[g.length - 1];
+      if (ultimo && ultimo[0] === r) ultimo[1].push(n);
+      else g.push([r, [n]]);
+    }
+    return g;
+  }, [lista]);
+
+  const alternar = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+  const temFiltro = JSON.stringify({ ...f, dias: 0 }) !== JSON.stringify({ ...PADRAO, dias: 0 });
+
+  async function destacar(n: Noticia) {
+    if (!podeEditar) return;
+    try {
+      const nova = await api.destacarNoticia(n.id, !n.destaque);
+      setNoticias((l) => l.map((x) => (x.id === n.id ? { ...x, ...nova } : x)));
+    } catch (e) {
+      aoErro((e as Error).message);
+    }
+  }
+
+  if (noticias === null) {
+    return (
+      <div className="atualidade">
+        <header className="pagina-cabeca">
+          <h1>Atualidade</h1>
+        </header>
+        <div className="vazio">
+          <p>
+            A seção ainda não foi ligada no banco. Um admin precisa rodar o arquivo <code>supabase/atualidade.sql</code> no SQL Editor do
+            Supabase. As notícias aparecem depois da próxima rodada do robô.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="atualidade">
+      <header className="pagina-cabeca">
+        <h1>Atualidade</h1>
+        <p className="lede">
+          O que saiu sobre mobilidade urbana e segurança viária na imprensa, nos sites de governo e no Congresso, separado por esfera de
+          governo. Atualiza todo dia às 7h17.
+        </p>
+      </header>
+
+      <div className="atualidade-corpo">
+        <aside className="atualidade-filtros" aria-label="Filtros">
+          <input type="search" placeholder="Buscar nas notícias" value={f.texto} onChange={(e) => mudar({ texto: e.target.value })} />
+
+          <fieldset>
+            <legend>Esfera</legend>
+            <div className="opcoes">
+              {ESFERAS.map((e) => (
+                <button key={e} className={`opcao esfera-${e}`} aria-pressed={f.esferas.includes(e)} onClick={() => mudar({ esferas: alternar(f.esferas, e) })}>
+                  <i aria-hidden />
+                  {ROTULO_ESCOPO[e]}
+                  <span>{porEsfera[e]}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Fonte</legend>
+            <div className="opcoes">
+              {CATEGORIAS.map((c) => (
+                <button key={c} className="opcao" aria-pressed={f.categorias.includes(c)} onClick={() => mudar({ categorias: alternar(f.categorias, c) })}>
+                  {ROTULO_CATEGORIA[c]}
+                  <span>{porCategoria[c]}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>
+              Estado
+              {f.uf && <button className="limpar" onClick={() => mudar({ uf: "", municipio: "" })}>ver todos</button>}
+            </legend>
+            <div className="mapa-uf" role="group" aria-label="Notícias por estado">
+              {GRADE.map(([uf, x, y]) => {
+                const n = porUf[uf] ?? 0;
+                const forca = n ? 0.18 + 0.82 * (n / maxUf) : 0;
+                return (
+                  <button
+                    key={uf}
+                    style={{ gridColumn: x + 1, gridRow: y + 1, ["--forca" as string]: forca }}
+                    className={`${n ? "com" : ""} ${forca > 0.55 ? "escuro" : ""} ${f.uf === uf ? "marcado" : ""}`}
+                    aria-pressed={f.uf === uf}
+                    aria-label={`${NOME_UF[uf]}: ${n} ${n === 1 ? "notícia" : "notícias"}`}
+                    title={`${NOME_UF[uf]}: ${n}`}
+                    disabled={!n && f.uf !== uf}
+                    onClick={() => mudar({ uf: f.uf === uf ? "" : uf, municipio: "" })}
+                  >
+                    {uf}
+                  </button>
+                );
+              })}
+            </div>
+            {f.uf && (
+              <select aria-label="Município" value={f.municipio} onChange={(e) => mudar({ municipio: e.target.value })}>
+                <option value="">Todo o estado de {NOME_UF[f.uf]}</option>
+                {cidades.map(([c, n]) => (
+                  <option key={c} value={c}>{c} ({n})</option>
+                ))}
+              </select>
+            )}
+          </fieldset>
+
+          <fieldset>
+            <legend>Tema e período</legend>
+            <select aria-label="Tema" value={f.tema} onChange={(e) => mudar({ tema: e.target.value })}>
+              <option value="">Todos os temas</option>
+              {Object.entries(ROTULO_TEMA).filter(([k]) => k !== "outro").map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+            <div className="periodo" role="radiogroup" aria-label="Período">
+              {PERIODOS.map((d) => (
+                <button key={d} role="radio" aria-checked={f.dias === d} onClick={() => mudar({ dias: d })}>
+                  {d} dias
+                </button>
+              ))}
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={f.destaques} onChange={(e) => mudar({ destaques: e.target.checked })} /> Só os destaques da equipe
+            </label>
+          </fieldset>
+        </aside>
+
+        <section className="noticias" aria-label="Notícias">
+          <p className="noticias-conta">
+            {lista.length === 1 ? "1 notícia" : `${lista.length} notícias`} nos últimos {f.dias} dias
+            {temFiltro && (
+              <button className="botao-texto" onClick={() => setF({ ...PADRAO, dias: f.dias })}>Limpar filtros</button>
+            )}
+          </p>
+          {lista.length === 0 && (
+            <div className="vazio">
+              <p>{noticias.length === 0 ? "Nenhuma notícia ainda. Elas aparecem depois da próxima rodada do robô." : "Nenhuma notícia com esses filtros."}</p>
+            </div>
+          )}
+          {grupos.map(([dia, ns]) => (
+            <section key={dia} className="noticias-dia">
+              <h2>{dia}</h2>
+              <ol>
+                {ns.map((n) => (
+                  <li key={n.id} className={`noticia esfera-${n.escopo} ${n.destaque ? "destacada" : ""}`}>
+                    <div className="noticia-meta">
+                      <span className="noticia-esfera">{ROTULO_ESCOPO[n.escopo]}</span>
+                      {lugar(n) && <span className="noticia-lugar">{lugar(n)}</span>}
+                      {n.categoria !== "imprensa" && <span className={`noticia-cat cat-${n.categoria}`}>{n.categoria === "norma" ? "Lei ou norma" : "Governo"}</span>}
+                    </div>
+                    <h3>
+                      <a href={n.url} target="_blank" rel="noreferrer">{n.titulo}</a>
+                    </h3>
+                    {n.resumo && <p className="noticia-resumo">{n.resumo}</p>}
+                    <p className="noticia-pe">
+                      {n.veiculo && <span>{n.veiculo}</span>}
+                      <span>{fmtHora.format(quando(n))}</span>
+                      {n.ocorrencias > 1 && <span className="noticia-eco">em {n.ocorrencias} veículos</span>}
+                      {n.temas.slice(0, 2).map((t) => (
+                        <span key={t} className="tema">{ROTULO_TEMA[t] ?? t}</span>
+                      ))}
+                    </p>
+                    {(podeEditar || n.destaque) && (
+                      <button
+                        className="noticia-destaque"
+                        aria-pressed={n.destaque}
+                        disabled={!podeEditar}
+                        title={n.destaque ? (podeEditar ? "Tirar dos destaques" : "Destaque da equipe") : "Marcar como destaque"}
+                        onClick={() => destacar(n)}
+                      >
+                        <svg viewBox="0 0 20 20" aria-hidden>
+                          <path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z" />
+                        </svg>
+                        <span>{n.destaque ? "Destaque" : "Destacar"}</span>
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+        </section>
+      </div>
+    </div>
+  );
+}

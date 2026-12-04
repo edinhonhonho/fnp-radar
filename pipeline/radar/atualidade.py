@@ -1,0 +1,291 @@
+"""Atualidade: notícias, ações de governo e normas sobre mobilidade urbana e segurança viária.
+
+Roda depois das oportunidades, na mesma execução. Junta Google Notícias e proposições da Câmara,
+tira as repetidas, pede ao modelo para classificar (relevância, esfera, UF, município, tema) e grava
+em `noticias`. Uma falha aqui não derruba as oportunidades.
+"""
+from __future__ import annotations
+
+import hashlib
+import logging
+import re
+import time
+from datetime import date, datetime, timedelta, timezone
+
+import httpx
+
+from . import coleta
+from .dedup import titulos_parecidos
+from .triagem import TEMAS, ErroConfigLLM, ErroLLM, chamar_llm
+from .util import limpar_espacos, normalizar_titulo, url_canonica
+
+log = logging.getLogger("radar")
+
+UFS = {
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR",
+    "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+}
+CATEGORIAS = {"imprensa", "governo", "norma"}
+ESCOPOS = {"federal", "estadual", "municipal", "internacional", "indefinido"}
+
+TERMOS_MOBILIDADE = [
+    "mobilidade", "transito", "viari", "onibus", "transporte", "metro", "trem", "vlt", "brt", "ciclov", "ciclofaixa",
+    "bicicleta", "ciclist", "pedestre", "calcada", "faixa", "velocidade", "radar", "multa", "cnh", "detran",
+    "senatran", "contran", "tarifa", "passagem", "motociclist", "moto", "atropel", "acidente", "sinistro",
+    "rodovia", "estrada", "frota", "eletric", "logistica", "entrega", "aplicativo", "uber", "patinete",
+    "estacionamento", "rodizio", "congestionamento", "corredor", "terminal", "codigo de transito",
+]
+
+INSTRUCOES = """Você seleciona e classifica notícias para a equipe de mobilidade da Frente Nacional de Prefeitas e Prefeitos (FNP),
+que acompanha políticas de mobilidade urbana e segurança viária no Brasil, com olhar para os municípios.
+
+Hoje é {hoje}. Para cada item abaixo responda APENAS com JSON no formato:
+{{"itens": [{{
+  "id": "<id do item>",
+  "relevante": true | false,
+  "titulo": "título claro em português, sem o nome do veículo",
+  "resumo": "1 ou 2 frases em português: o que aconteceu, onde e o que muda",
+  "categoria": "imprensa" | "governo" | "norma",
+  "escopo": "federal" | "estadual" | "municipal" | "internacional" | "indefinido",
+  "uf": "sigla do estado ou null",
+  "municipio": "nome do município com acentos, ou null",
+  "temas": [lista entre: {temas}],
+  "nota": 0 a 5
+}}]}}
+
+Regras:
+- relevante = true para mobilidade urbana, transporte público, trânsito e segurança viária, mobilidade ativa,
+  eletromobilidade, logística urbana e políticas urbanas ligadas a deslocamento.
+- relevante = false para: acidente isolado contado como notícia policial, sem dado agregado, política pública ou
+  debate; mercado de carros, corridas, aviação; chamadas de financiamento com inscrição aberta (essas vão para outra seção);
+  conteúdo publicitário; notícias fora do Brasil sem lição clara para cidades brasileiras.
+- categoria "norma": lei, projeto de lei, medida provisória, decreto, portaria, resolução (Contran, ANTT etc.) ou decisão
+  judicial que muda regra. "governo": comunicado ou ação publicada pelo próprio órgão público (site gov.br, prefeitura,
+  secretaria, Detran). "imprensa": todo o resto.
+- escopo é a esfera de governo protagonista: "federal" (União, ministérios, Congresso, Contran, Senatran, ANTT, programas
+  nacionais); "estadual" (governo do estado, Assembleia, Detran, metrô ou trem estadual, região metropolitana gerida pelo
+  estado); "municipal" (prefeitura, câmara municipal, sistema de ônibus da cidade). Use "internacional" para outro país e
+  "indefinido" quando nenhuma esfera aparece.
+- uf: preencha sempre que a notícia for de um estado ou cidade (também em notícias federais sobre um lugar). municipio:
+  quando uma cidade específica for o assunto.
+- nota = importância para a equipe: 5 muda regra ou dinheiro para municípios em todo o país; 4 política relevante em capital
+  ou grande cidade, ou dado nacional novo; 3 ação municipal ou estadual que vale conhecer; 2 menor; 0-1 periférico.
+- Não invente: se o texto não diz o lugar, use null.
+
+ITENS:
+{itens}
+"""
+
+
+def chave_vista(url: str) -> str:
+    """Os links já avaliados aqui são guardados separados dos de oportunidades."""
+    return "n:" + hashlib.sha1(url_canonica(url).encode("utf-8")).hexdigest()
+
+
+def tirar_veiculo(titulo: str, veiculo: str | None) -> str:
+    """O Google Notícias põe " - Veículo" no fim do título."""
+    titulo = limpar_espacos(titulo)
+    if veiculo and titulo.endswith(f" - {veiculo}"):
+        return titulo[: -len(veiculo) - 3].strip()
+    return re.sub(r"\s+[-–|]\s+[^-–|]{2,60}$", "", titulo).strip() or titulo
+
+
+def buscar_camara(cliente: httpx.Client, palavra: str, desde: date) -> list[coleta.Candidato]:
+    r = cliente.get(
+        "https://dadosabertos.camara.leg.br/api/v2/proposicoes",
+        params={"keywords": palavra, "dataApresentacaoInicio": desde.isoformat(), "ordem": "DESC",
+                "ordenarPor": "id", "itens": 50},
+        headers={"Accept": "application/json"},
+        timeout=30,
+    )
+    r.raise_for_status()
+    saida = []
+    for d in r.json().get("dados", []):
+        if d.get("siglaTipo") not in ("PL", "PLP", "PEC", "MPV", "PDL", "PLV"):
+            continue  # requerimentos, indicações etc. são muitos e pouco informativos
+        nome = f"{d['siglaTipo']} {d['numero']}/{d['ano']}"
+        ementa = limpar_espacos(d.get("ementa", ""))
+        saida.append(coleta.Candidato(
+            url=f"https://www.camara.leg.br/propostas-legislativas/{d['id']}",
+            titulo=f"{nome}: {ementa[:160]}",
+            texto=f"Proposição apresentada na Câmara dos Deputados ({nome}). Ementa: {ementa}",
+            origem="busca", consulta=palavra,
+            extra={"veiculo": "Câmara dos Deputados", "publicado": d.get("dataApresentacao"), "categoria": "norma",
+                   "motor": "camara"},
+        ))
+    return saida
+
+
+def _data_iso(v) -> str | None:
+    if not v:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone(timedelta(hours=-3)))
+    return dt.isoformat()
+
+
+def validar(bruto: dict) -> dict:
+    uf = str(bruto.get("uf") or "").strip().upper()[:2]
+    try:
+        nota = max(0, min(5, int(round(float(bruto.get("nota", 0))))))
+    except (TypeError, ValueError):
+        nota = 0
+    municipio = limpar_espacos(str(bruto.get("municipio") or ""))[:120] or None
+    escopo = bruto.get("escopo") if bruto.get("escopo") in ESCOPOS else "indefinido"
+    relevante = bruto.get("relevante")
+    if isinstance(relevante, str):
+        relevante = relevante.lower() in ("true", "sim", "yes")
+    return {
+        "id": str(bruto.get("id", "")),
+        "relevante": bool(relevante),
+        "titulo": limpar_espacos(bruto.get("titulo") or "")[:300],
+        "resumo": limpar_espacos(bruto.get("resumo") or "")[:800],
+        "categoria": bruto.get("categoria") if bruto.get("categoria") in CATEGORIAS else "imprensa",
+        "escopo": escopo,
+        "uf": uf if uf in UFS else None,
+        "municipio": municipio if municipio and municipio.lower() not in ("null", "none") else None,
+        "temas": [t for t in (bruto.get("temas") or []) if t in TEMAS],
+        "nota": nota,
+    }
+
+
+def classificar_lote(cliente: httpx.Client, cfg, lote: list[dict], hoje: str) -> dict[str, dict]:
+    partes = [
+        f"--- id: {i['id']}\nURL: {i['url']}\nVeículo: {i.get('veiculo') or '(não informado)'}\n"
+        f"Título: {i['titulo']}\nTexto: {i.get('texto') or '(sem texto)'}\n"
+        for i in lote
+    ]
+    prompt = INSTRUCOES.format(hoje=hoje, temas=", ".join(sorted(TEMAS)), itens="\n".join(partes))
+    resposta = chamar_llm(cliente, cfg.llm_base_url, cfg.llm_key, cfg.modelo_triagem, prompt)
+    itens = resposta.get("itens") if isinstance(resposta, dict) else resposta
+    saida = {}
+    for bruto in itens or []:
+        if isinstance(bruto, dict):
+            v = validar(bruto)
+            if v["id"]:
+                saida[v["id"]] = v
+    return saida
+
+
+def eh_governo(url: str, veiculo: str | None) -> bool:
+    v = (veiculo or "").lower()
+    return ".gov.br" in url or "gov.br" in v or v.startswith(("prefeitura", "governo", "ministério", "secretaria", "detran"))
+
+
+def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date) -> None:
+    """Coleta e classifica as notícias do dia. `ex` é a Execucao de principal.py (log e estatísticas)."""
+    if not buscas:
+        ex.info("Atualidade: nenhuma busca ativa")
+        return
+    desde = (hoje - timedelta(days=21)).isoformat()
+    recentes = banco.selecionar(
+        "noticias", {"select": "id,url_canonica,titulo_normalizado,ocorrencias", "descoberto_em": f"gte.{desde}"},
+        limite=20000,
+    )
+    vistos = {v["url_hash"] for v in banco.selecionar("vistos", {"select": "url_hash", "url_hash": "like.n:*"}, limite=200000)}
+    por_url = {n["url_canonica"]: n for n in recentes}
+
+    # ------------------------------------------------------------------ coleta
+    candidatos: list[coleta.Candidato] = []
+    for busca in buscas:
+        try:
+            if busca["motor"] == "camara":
+                achados = buscar_camara(cliente, busca["consulta"], hoje - timedelta(days=7))
+            else:
+                achados = coleta.buscar_google_news(cliente, busca["consulta"], busca.get("idioma", "pt"))
+                achados = [c for c in achados if coleta._tem(c.texto, TERMOS_MOBILIDADE)]
+            ex.estat["atualidade_buscas"] += 1
+            ex.info("Atualidade [%s] %s: %d resultados", busca["motor"], busca["consulta"], len(achados))
+            candidatos += achados
+        except Exception as e:  # noqa: BLE001
+            ex.erro("Atualidade [%s] %s falhou: %s", busca["motor"], busca["consulta"], str(e)[:200])
+        time.sleep(1)
+
+    # ------------------------------------------------------------------ repetidas
+    fila: list[dict] = []
+    for c in candidatos:
+        canon = url_canonica(c.url)
+        if not canon or canon in por_url or chave_vista(c.url) in vistos:
+            continue
+        veiculo = c.extra.get("veiculo")
+        titulo = tirar_veiculo(c.titulo, veiculo)
+        tn = normalizar_titulo(titulo)
+        igual = next((f for f in fila if f["canon"] == canon or titulos_parecidos(tn, f["tn"])), None)
+        if igual:
+            igual["ocorrencias"] += 1  # mesma notícia em outro veículo: conta como sinal de importância
+            continue
+        existente = next((n for n in recentes if titulos_parecidos(tn, n.get("titulo_normalizado", ""))), None)
+        if existente:
+            existente["ocorrencias"] = int(existente.get("ocorrencias") or 1) + 1
+            if not cfg.seco:
+                banco.atualizar("noticias", {"id": f"eq.{existente['id']}"}, {"ocorrencias": existente["ocorrencias"]})
+            ex.estat["atualidade_repetidas"] += 1
+            continue
+        fila.append({
+            "id": str(len(fila)), "url": c.url, "canon": canon, "titulo": titulo, "tn": tn, "texto": c.texto,
+            "veiculo": veiculo, "publicado": c.extra.get("publicado"), "categoria": c.extra.get("categoria"),
+            "origem": c.extra.get("motor", "google_news"), "consulta": c.consulta, "ocorrencias": 1,
+        })
+    fila.sort(key=lambda f: (-f["ocorrencias"], f["origem"] != "camara"))
+    if len(fila) > cfg.max_atualidade:
+        ex.info("Atualidade: %d notícias novas; classificando as %d mais citadas hoje", len(fila), cfg.max_atualidade)
+        fila = fila[: cfg.max_atualidade]
+    ex.estat["atualidade_candidatas"] = len(fila)
+
+    # ------------------------------------------------------------------ classificação
+    novos_vistos = []
+    for inicio in range(0, len(fila), cfg.lote_atualidade):
+        lote = fila[inicio: inicio + cfg.lote_atualidade]
+        try:
+            resultado = classificar_lote(cliente, cfg, lote, hoje.isoformat())
+        except ErroConfigLLM as e:
+            ex.erro("Atualidade parada: o modelo recusou a chamada. %s", str(e)[:300])
+            break
+        except ErroLLM as e:
+            ex.erro("Atualidade: lote de %d falhou (fica para amanhã): %s", len(lote), str(e)[:200])
+            continue
+        finally:
+            time.sleep(cfg.pausa_llm_s)
+        for item in lote:
+            r = resultado.get(item["id"])
+            if not r:
+                continue
+            if not r["relevante"] or r["nota"] < cfg.nota_minima_noticia:
+                novos_vistos.append({"url_hash": chave_vista(item["url"]), "url": item["url"], "resultado": f"notícia descartada (nota {r['nota']})"})
+                ex.estat["atualidade_descartadas"] += 1
+                continue
+            categoria = item["categoria"] or r["categoria"]
+            if categoria == "imprensa" and eh_governo(item["url"], item["veiculo"]):
+                categoria = "governo"
+            titulo = r["titulo"] or item["titulo"]
+            nova = {
+                "titulo": titulo,
+                "titulo_normalizado": normalizar_titulo(titulo),
+                "url": item["url"],
+                "url_canonica": item["canon"],
+                "veiculo": item["veiculo"],
+                "publicado_em": _data_iso(item["publicado"]),
+                "resumo": r["resumo"] or None,
+                "categoria": categoria,
+                "escopo": r["escopo"],
+                "uf": r["uf"],
+                "municipio": r["municipio"] if r["uf"] else None,
+                "temas": r["temas"],
+                "nota": r["nota"],
+                "origem": item["origem"],
+                "consulta": item["consulta"],
+                "ocorrencias": item["ocorrencias"],
+            }
+            if not cfg.seco:
+                banco.inserir("noticias", nova)
+            recentes.append(nova)
+            novos_vistos.append({"url_hash": chave_vista(item["url"]), "url": item["url"], "resultado": "notícia"})
+            ex.estat["atualidade_novas"] += 1
+
+    if not cfg.seco:
+        for i in range(0, len(novos_vistos), 500):
+            banco.upsert("vistos", novos_vistos[i: i + 500], "url_hash")

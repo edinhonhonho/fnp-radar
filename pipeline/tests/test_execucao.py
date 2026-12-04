@@ -209,3 +209,84 @@ def test_busca_gemini_sem_cota_cai_para_google_noticias():
     assert sum("generateContent" in c for c in chamadas) == 1  # desiste do Gemini após a primeira recusa
     assert sum("news.google.com" in c for c in chamadas) == 2
     assert not any("falhou" in str(e) for e in banco.t["execucoes"][0].get("log", "").splitlines() if "Busca" in e)
+
+
+def test_atualidade_classifica_junta_repetidas_e_separa_de_oportunidades():
+    rss = """<?xml version="1.0"?><rss><channel>
+    <item><title>Recife amplia faixas exclusivas de ônibus - Jornal A</title><link>https://news.google.com/a1</link>
+      <source url="https://a.com">Jornal A</source><pubDate>Wed, 02 Dec 2026 12:00:00 GMT</pubDate><description>Prefeitura do Recife</description></item>
+    <item><title>Recife amplia faixas exclusivas de ônibus no centro - Jornal B</title><link>https://news.google.com/b1</link>
+      <source url="https://b.com">Jornal B</source><description>Prefeitura do Recife</description></item>
+    <item><title>Carro de luxo é lançado no salão - Jornal C</title><link>https://news.google.com/c1</link>
+      <source url="https://c.com">Jornal C</source><description>Montadora apresenta modelo</description></item>
+    <item><title>Motociclista morre em acidente na BR - Jornal D</title><link>https://news.google.com/d1</link>
+      <source url="https://d.com">Jornal D</source><description>Acidente de trânsito</description></item>
+    </channel></rss>"""
+    camara = {"dados": [
+        {"id": 77, "siglaTipo": "PL", "numero": 10, "ano": 2026, "ementa": "Altera o Código de Trânsito Brasileiro.", "dataApresentacao": "2026-12-01T10:00"},
+        {"id": 78, "siglaTipo": "REQ", "numero": 11, "ano": 2026, "ementa": "Requer informações.", "dataApresentacao": "2026-12-01T10:00"},
+    ]}
+    respostas = {
+        "news.google.com/a1": {"relevante": True, "titulo": "Recife amplia faixas de ônibus", "categoria": "imprensa", "escopo": "municipal",
+                               "uf": "pe", "municipio": "Recife", "temas": ["transporte_coletivo"], "nota": 3, "resumo": "r"},
+        "news.google.com/d1": {"relevante": False, "nota": 0},
+        "propostas-legislativas/77": {"relevante": True, "titulo": "PL muda o CTB", "categoria": "norma", "escopo": "federal",
+                                      "uf": None, "temas": ["seguranca_viaria"], "nota": 4, "resumo": "r"},
+    }
+    banco = BancoFalso({
+        "perfil": [], "fontes": [], "oportunidades": [], "vistos": [], "execucoes": [], "noticias": [],
+        "buscas": [
+            {"id": 1, "consulta": "mobilidade urbana", "motor": "google_news", "idioma": "pt", "ativo": True, "secao": "atualidade"},
+            {"id": 2, "consulta": "trânsito", "motor": "camara", "idioma": "pt", "ativo": True, "secao": "atualidade"},
+        ],
+    })
+    chamadas = []
+
+    def responder(req):
+        url = str(req.url)
+        chamadas.append(url)
+        if "news.google.com/rss" in url:
+            return httpx.Response(200, text=rss, headers={"content-type": "application/rss+xml"})
+        if "dadosabertos.camara.leg.br" in url:
+            return httpx.Response(200, json=camara)
+        if url.endswith("/chat/completions"):
+            prompt = json.loads(req.content)["messages"][0]["content"]
+            assert "FNP" in prompt  # é o prompt da Atualidade, não o de oportunidades
+            itens = []
+            for bloco in prompt.split("--- id: ")[1:]:
+                item_id = bloco.split("\n", 1)[0].strip()
+                url_item = bloco.split("URL: ", 1)[1].split("\n", 1)[0]
+                chave = next((k for k in respostas if k in url_item), None)
+                itens.append({"id": item_id, **(respostas.get(chave) or {"relevante": False, "nota": 0})})
+            return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"itens": itens})}}]})
+        return httpx.Response(404)
+
+    with httpx.Client(transport=httpx.MockTransport(responder)) as cliente:
+        r = rodar(config(), banco, cliente, hoje=date(2026, 12, 3))
+    assert r["status"] == "ok", banco.t["execucoes"][0]["log"]
+    assert not banco.t["oportunidades"]  # buscas de Atualidade não viram oportunidades
+    noticias = {n["titulo"]: n for n in banco.t["noticias"]}
+    assert set(noticias) == {"Recife amplia faixas de ônibus", "PL muda o CTB"}
+    recife = noticias["Recife amplia faixas de ônibus"]
+    assert recife["uf"] == "PE" and recife["municipio"] == "Recife" and recife["escopo"] == "municipal"
+    assert recife["ocorrencias"] == 2 and recife["veiculo"] == "Jornal A"  # mesma notícia em dois jornais
+    assert recife["publicado_em"].startswith("2026-12-02")
+    assert noticias["PL muda o CTB"]["categoria"] == "norma"
+    assert not any("Carro de luxo" in c for c in chamadas)  # pré-filtro tirou o que não é mobilidade
+    assert any(v["url_hash"].startswith("n:") and "descartada" in v["resultado"] for v in banco.t["vistos"])
+
+    # 2ª execução: nada é classificado de novo
+    antes = len([c for c in chamadas if c.endswith("/chat/completions")])
+    with httpx.Client(transport=httpx.MockTransport(responder)) as cliente:
+        rodar(config(), banco, cliente, hoje=date(2026, 12, 4))
+    assert len([c for c in chamadas if c.endswith("/chat/completions")]) == antes
+    assert len(banco.t["noticias"]) == 2
+
+
+def test_sem_migracao_atualidade_fica_desligada():
+    banco = BancoFalso({"perfil": [], "fontes": [], "oportunidades": [], "vistos": [], "execucoes": [],
+                        "buscas": [{"id": 1, "consulta": "edital", "motor": "google_news", "idioma": "pt", "ativo": True}]})
+    with httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(200, text="<rss></rss>"))) as cliente:
+        r = rodar(config(), banco, cliente, hoje=date(2026, 12, 3))
+    assert r["status"] == "ok"
+    assert "Atualidade desligada" in banco.t["execucoes"][0]["log"]

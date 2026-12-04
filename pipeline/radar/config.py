@@ -37,6 +37,10 @@ class Config:
     lote_triagem: int = field(default_factory=lambda: _int("LOTE_TRIAGEM", 4))
     pausa_llm_s: float = field(default_factory=lambda: float(os.environ.get("PAUSA_LLM_S", "4.5")))
     nota_minima_salvar: int = field(default_factory=lambda: _int("NOTA_MINIMA_SALVAR", 2))
+    # Atualidade (notícias): quantas classificar por dia, quantas por chamada ao modelo e a nota mínima para guardar
+    max_atualidade: int = field(default_factory=lambda: _int("MAX_ATUALIDADE", 150))
+    lote_atualidade: int = field(default_factory=lambda: _int("LOTE_ATUALIDADE", 15))
+    nota_minima_noticia: int = field(default_factory=lambda: _int("NOTA_MINIMA_NOTICIA", 2))
     max_links_novos_por_fonte: int = field(default_factory=lambda: _int("MAX_LINKS_POR_FONTE", 25))
 
     # Resumo diário por e-mail (opcional). Gmail: use uma "senha de app".

@@ -1,4 +1,4 @@
-name: Radar diário de editais
+name: Radar mobilidade diário
 
 on:
   schedule:

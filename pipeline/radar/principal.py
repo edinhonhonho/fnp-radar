@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import httpx
 
-from . import coleta, resumo
+from . import atualidade, coleta, resumo
 from .config import Config
 from .db import Banco
 from .dedup import Indice
@@ -58,7 +58,11 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
         perfil = perfil_linhas[0] if perfil_linhas else {"texto": "Mobilidade urbana no Brasil.", "nota_minima_resumo": 4, "palavras_extras": []}
         extras = perfil.get("palavras_extras") or []
         fontes = banco.selecionar("fontes", {"ativo": "is.true", "order": "id"})
-        buscas = banco.selecionar("buscas", {"ativo": "is.true", "order": "id"})
+        todas_buscas = banco.selecionar("buscas", {"ativo": "is.true", "order": "id"})
+        # Sem a coluna "secao" (supabase/atualidade.sql ainda não rodou), tudo é de oportunidades.
+        tem_atualidade = any("secao" in b for b in todas_buscas) or not todas_buscas
+        buscas = [b for b in todas_buscas if b.get("secao", "oportunidades") == "oportunidades" and b["motor"] != "camara"]
+        buscas_atualidade = [b for b in todas_buscas if b.get("secao") == "atualidade"]
         desde = (hoje - timedelta(days=540)).isoformat()
         existentes = banco.selecionar(
             "oportunidades",
@@ -254,6 +258,15 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
             for i in range(0, len(novos_vistos), 500):
                 banco.upsert("vistos", novos_vistos[i: i + 500], "url_hash")
 
+        # ------------------------------------------------------------------ atualidade
+        if not tem_atualidade:
+            ex.info("Atualidade desligada: rode supabase/atualidade.sql no Supabase para ligar")
+        else:
+            try:
+                atualidade.rodar(cfg, banco, cliente, buscas_atualidade, ex, hoje)
+            except Exception as e:  # noqa: BLE001
+                ex.erro("Atualidade interrompida: %s: %s", type(e).__name__, str(e)[:300])
+
         # ------------------------------------------------------------------ arrumação
         if not cfg.seco:
             limite = (hoje - timedelta(days=30)).isoformat()
@@ -285,7 +298,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Radar de editais de mobilidade: execução diária")
+    ap = argparse.ArgumentParser(description="Radar mobilidade: execução diária")
     ap.add_argument("--seco", action="store_true", help="não grava nada no banco (teste)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

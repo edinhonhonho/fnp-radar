@@ -9,14 +9,23 @@ import { Varredura } from "./Varredura";
 import { Login } from "./Login";
 import { Paleta, type Destino } from "./Paleta";
 import { Sinais } from "./Sinais";
+import { Atualidade } from "./Atualidade";
 import { FILTROS_PADRAO, Triagem, type FiltrosTriagem } from "./Triagem";
-import { ROTULO_STATUS, ROTULO_TIPO, type Execucao, type Membro, type Oportunidade, type Status } from "./tipos";
+import { ROTULO_STATUS, ROTULO_TIPO, type Execucao, type Membro, type Noticia, type Oportunidade, type Status } from "./tipos";
 
-type Tela = "radar" | "triagem" | "sinais" | "config";
+type Tela = "radar" | "triagem" | "sinais" | "atualidade" | "config";
+// Menu de cima: Oportunidades reúne o panorama (radar) e a triagem.
+const SECOES: Array<{ id: Tela; rotulo: string; telas: Tela[] }> = [
+  { id: "radar", rotulo: "Oportunidades", telas: ["radar", "triagem"] },
+  { id: "sinais", rotulo: "Sinais", telas: ["sinais"] },
+  { id: "atualidade", rotulo: "Atualidade", telas: ["atualidade"] },
+  { id: "config", rotulo: "Configurações", telas: ["config"] },
+];
 const TELAS: Array<{ id: Tela; rotulo: string; tecla: string }> = [
-  { id: "radar", rotulo: "Radar", tecla: "r" },
-  { id: "triagem", rotulo: "Triagem", tecla: "t" },
+  { id: "radar", rotulo: "Oportunidades: panorama", tecla: "o" },
+  { id: "triagem", rotulo: "Oportunidades: triagem", tecla: "t" },
   { id: "sinais", rotulo: "Sinais", tecla: "s" },
+  { id: "atualidade", rotulo: "Atualidade", tecla: "a" },
   { id: "config", rotulo: "Configurações", tecla: "c" },
 ];
 const SECOES_CONFIG: SecaoConfig[] = ["paginas", "buscas", "regua", "execucoes", "calendario"];
@@ -67,6 +76,7 @@ export default function App() {
 function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: string | null }) {
   const [tela, setTela] = useState<Tela>(telaDoEndereco);
   const [itens, setItens] = useState<Oportunidade[]>([]);
+  const [noticias, setNoticias] = useState<Noticia[] | null>([]);
   const [membros, setMembros] = useState<Membro[]>([]);
   // Só admins mudam alguma coisa; o banco também barra quem não é admin
   const [execucoes, setExecucoes] = useState<Execucao[]>([]);
@@ -93,8 +103,9 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
   const carregarMembros = useCallback(() => api.membros().then(setMembros).catch((e) => erro(e.message)), [erro]);
 
   useEffect(() => {
-    Promise.all([api.oportunidades(), api.membros(), api.execucoes()])
-      .then(([o, m, ex]) => {
+    Promise.all([api.oportunidades(), api.membros(), api.execucoes(), api.noticias().catch(() => [] as Noticia[])])
+      .then(([o, m, ex, n]) => {
+        setNoticias(n === null ? null : [...n]);
         if (!MODO_DEMO && m.length === 0) setSemAcesso(true);
         setItens([...o]);
         setMembros([...m]);
@@ -168,7 +179,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
   );
 
   const podeEditar = MODO_DEMO || membros.some((m) => m.email.toLowerCase() === eu.toLowerCase() && m.papel === "admin" && m.ativo !== false);
-  const abertas = useMemo(() => itens.filter((o) => ["novo", "avaliando", "vai_submeter"].includes(o.status)), [itens]);
+  const abertas = useMemo(() => itens.filter((o) => o.tipo !== "sinal" && ["novo", "avaliando", "vai_submeter"].includes(o.status)), [itens]);
   const novasTriagem = abertas.filter((o) => o.status === "novo").length;
 
   const destinos: Destino[] = TELAS.map((t) => ({ rotulo: `Ir para ${t.rotulo}`, dica: `g ${t.tecla}`, acao: () => irPara(t.id) }));
@@ -185,24 +196,27 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
       <header className="topo">
         <div className="marca">
           <img src="/marca/fnp-simbolo-negativo.svg" alt="FNP" />
-          <span>Radar de editais</span>
+          <span>Radar mobilidade</span>
         </div>
-        <nav aria-label="Telas" className="abas-topo">
-          {TELAS.map((t) => (
-            <a
-              key={t.id}
-              href={`#${t.id}`}
-              className={tela === t.id ? "atual" : ""}
-              aria-current={tela === t.id ? "page" : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                irPara(t.id);
-              }}
-            >
-              {t.rotulo}
-              {t.id === "triagem" && novasTriagem > 0 && <span className="contador">{novasTriagem}</span>}
-            </a>
-          ))}
+        <nav aria-label="Seções" className="abas-topo">
+          {SECOES.map((t) => {
+            const aqui = t.telas.includes(tela);
+            return (
+              <a
+                key={t.id}
+                href={`#${t.id}`}
+                className={aqui ? "atual" : ""}
+                aria-current={aqui ? "page" : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (!aqui) irPara(t.id);
+                }}
+              >
+                {t.rotulo}
+                {t.id === "radar" && novasTriagem > 0 && <span className="contador">{novasTriagem}</span>}
+              </a>
+            );
+          })}
         </nav>
         <div className="topo-fim">
           <button className="atalho-paleta" onClick={() => setPaleta(true)}>
@@ -216,6 +230,25 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
         </div>
       </header>
 
+      {(tela === "radar" || tela === "triagem") && (
+        <nav className="subabas" aria-label="Oportunidades">
+          {(["radar", "triagem"] as Tela[]).map((t) => (
+            <a
+              key={t}
+              href={`#${t}`}
+              aria-current={tela === t ? "page" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                irPara(t);
+              }}
+            >
+              {t === "radar" ? "Panorama" : "Triagem"}
+              {t === "triagem" && novasTriagem > 0 && <span className="contador">{novasTriagem} sem decisão</span>}
+            </a>
+          ))}
+          <span className="subabas-dica">Editais e prêmios com inscrição</span>
+        </nav>
+      )}
       <main id="conteudo" className={`conteudo tela-${tela}`}>
         {MODO_DEMO && (
           <p className="faixa-demo">
@@ -223,7 +256,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
           </p>
         )}
         {!carregado ? (
-          <div className="carregando" aria-busy>Carregando oportunidades…</div>
+          <div className="carregando" aria-busy>Carregando…</div>
         ) : (
           <>
             {tela === "radar" && (
@@ -240,6 +273,9 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
               />
             )}
             {tela === "sinais" && <Sinais itens={itens} aoAbrir={abrir} />}
+            {tela === "atualidade" && (
+              <Atualidade noticias={noticias} setNoticias={(fn) => setNoticias((l) => (l ? fn(l) : l))} podeEditar={podeEditar} aoErro={erro} />
+            )}
             {tela === "config" && (
               <Configuracoes secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} itens={itens} aoErro={erro} aoAviso={aviso} />
             )}
@@ -299,7 +335,7 @@ function Radar(props: {
   const chegaram = useMemo(
     () =>
       itens
-        .filter((o) => new Date(o.descoberto_em).getTime() >= desde && o.status !== "arquivado")
+        .filter((o) => o.tipo !== "sinal" && new Date(o.descoberto_em).getTime() >= desde && o.status !== "arquivado")
         .sort((a, b) => b.nota - a.nota || b.descoberto_em.localeCompare(a.descoberto_em)),
     [itens, desde],
   );
@@ -315,12 +351,10 @@ function Radar(props: {
       else if (d !== null && d > horizonte) alem++;
     }
     return {
-      sinais: abertas.length - naLinha.length,
       encerrados,
       alem,
-      decididos: itens.filter((o) => !["novo", "avaliando", "vai_submeter", "arquivado"].includes(o.status)).length,
     };
-  }, [itens, abertas, naLinha, horizonte]);
+  }, [naLinha, horizonte]);
   const noRadarLista = useMemo(
     () =>
       naLinha
@@ -333,7 +367,7 @@ function Radar(props: {
   const [foco, setFoco] = useState<number | null>(null);
   const ultima = execucoes[0];
   const e = ultima?.estatisticas ?? {};
-  const mesa = FUNIL.map((s) => ({ s, n: itens.filter((o) => o.status === s).length }));
+  const mesa = FUNIL.map((s) => ({ s, n: itens.filter((o) => o.tipo !== "sinal" && o.status === s).length }));
   const totalMesa = mesa.reduce((t, m) => t + m.n, 0) || 1;
 
   return (
@@ -373,15 +407,10 @@ function Radar(props: {
             </div>
           }
           rodape={
-            (fora.sinais > 0 || fora.alem > 0 || fora.encerrados > 0) && (
+            (fora.alem > 0 || fora.encerrados > 0) && (
               <p className="fora-do-radar">
                 Fora do radar:{" "}
                 {[
-                  fora.sinais > 0 && (
-                    <span key="s">
-                      {fora.sinais} {fora.sinais === 1 ? "sinal" : "sinais"} sem prazo (<a href="#sinais">ver</a>)
-                    </span>
-                  ),
                   fora.alem > 0 && (
                     <span key="a">
                       {fora.alem} depois de {horizonte} dias
@@ -515,7 +544,8 @@ function Radar(props: {
           {ultima && (
             <p>
               Leu {e.fontes_ok ?? e.fontes ?? 0} páginas, fez {e.buscas ?? 0} buscas, avaliou {e.triados ?? 0} textos com a IA e guardou{" "}
-              <strong>{e.novas ?? 0} {(e.novas ?? 0) === 1 ? "oportunidade nova" : "oportunidades novas"}</strong>.
+              <strong>{e.novas ?? 0} {(e.novas ?? 0) === 1 ? "achado novo" : "achados novos"}</strong> entre editais, prêmios e sinais
+              {e.atualidade_novas !== undefined && <>, além de <a href="#atualidade">{e.atualidade_novas} {e.atualidade_novas === 1 ? "notícia" : "notícias"}</a></>}.
               {ultima.status !== "ok" && <> <strong className="urgente">Algumas fontes falharam.</strong> <a href="#config/execucoes">Ver o registro</a></>}
             </p>
           )}

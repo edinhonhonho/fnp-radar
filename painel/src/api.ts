@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { demo } from "./demo";
-import type { Busca, Execucao, Fonte, Historico, Membro, Oportunidade, Perfil } from "./tipos";
+import type { Busca, Execucao, Fonte, Historico, Membro, Noticia, Oportunidade, Perfil } from "./tipos";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const chave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -92,6 +92,30 @@ export const api = {
     ok(await sb.from("membros").update(valores).eq("email", email));
   },
 
+
+  /** Notícias dos últimos `dias`. Devolve null se a tabela ainda não existe (atualidade.sql não rodou). */
+  async noticias(dias = 90): Promise<Noticia[] | null> {
+    if (!sb) return demo.noticias;
+    const desde = new Date(Date.now() - dias * 86400000).toISOString();
+    const todas: Noticia[] = [];
+    for (let de = 0; de < 6000; de += 1000) {
+      const r = await sb
+        .from("noticias")
+        .select("id,titulo,url,veiculo,publicado_em,resumo,categoria,escopo,uf,municipio,temas,nota,ocorrencias,destaque,destacado_por,descoberto_em")
+        .gte("descoberto_em", desde)
+        .order("descoberto_em", { ascending: false })
+        .range(de, de + 999);
+      if (r.error && /noticias|does not exist|schema cache/i.test(r.error.message)) return null;
+      const lote = ok(r) as Noticia[];
+      todas.push(...lote);
+      if (lote.length < 1000) break;
+    }
+    return todas;
+  },
+  async destacarNoticia(id: number, destaque: boolean): Promise<Noticia> {
+    if (!sb) return demo.destacar(id, destaque);
+    return ok(await sb.from("noticias").update({ destaque }).eq("id", id).select().single()) as Noticia;
+  },
 
   async execucoes(): Promise<Execucao[]> {
     if (!sb) return demo.execucoes;

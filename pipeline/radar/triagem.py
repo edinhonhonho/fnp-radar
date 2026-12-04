@@ -47,8 +47,11 @@ Hoje é {hoje}. Para cada item abaixo, decida o que ele é e responda APENAS com
 Regras:
 - "edital": chamada, edital, call for proposals, convocatoria, fundo com inscrição, aceleradora, desafio com financiamento.
 - "premio": prêmio ou reconhecimento com inscrição.
-- "sinal": anúncio de novo programa, nova rodada, nova cidade-alvo, novo fundo, nova parceria ou compromisso de um financiador, sem chamada aberta.
-- "nenhum": página genérica, notícia sem relação, licitação de compra pública, vaga de emprego, evento sem financiamento, conteúdo que não é oportunidade.
+- "sinal": um FINANCIADOR (fundação, banco de desenvolvimento, empresa, governo como financiador, organismo internacional) anuncia
+  programa, fundo ou linha de crédito novo, rodada futura, nova cidade-alvo, parceria ou compromisso de investimento em cidades,
+  ainda sem inscrição aberta. A pergunta é: alguém vai pôr dinheiro em mobilidade ou clima urbano?
+- "nenhum": página genérica, licitação de compra pública, vaga de emprego, evento sem financiamento, e também notícia de
+  política pública sem financiador (lei, obra, tarifa, dado de trânsito, ação de prefeitura): essas vão para outra seção.
 - Nota 5 = encaixe perfeito no perfil e aberto; 4 = forte; 3 = vale olhar; 2 = periférico; 0-1 = irrelevante.
 - Prazo já vencido: tipo continua, mas nota no máximo 1 (salvo se houver nova rodada prevista: aí é "sinal").
 - Não invente valores, prazos ou elegibilidade: se o texto não diz, use null ou "nao_informado".

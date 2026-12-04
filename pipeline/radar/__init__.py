@@ -1,1 +1,1 @@
-"""Radar de editais de mobilidade."""
+"""Radar mobilidade: oportunidades de financiamento, sinais e atualidade."""

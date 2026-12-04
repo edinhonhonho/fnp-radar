@@ -43,11 +43,14 @@ export interface Fonte {
   criado_por: string | null;
 }
 
+export type Secao = "oportunidades" | "atualidade";
+
 export interface Busca {
   id: number;
   consulta: string;
-  motor: "gemini" | "google_news" | "ddg";
+  motor: "gemini" | "google_news" | "ddg" | "camara";
   idioma: "pt" | "en" | "es";
+  secao?: Secao;
   ativo: boolean;
   criado_por: string | null;
 }
@@ -150,3 +153,38 @@ const ROTULO_STATUS_SINAL: Partial<Record<Status, string>> = {
 export function rotuloStatus(tipo: Tipo, status: Status): string {
   return (tipo === "sinal" && ROTULO_STATUS_SINAL[status]) || ROTULO_STATUS[status];
 }
+
+// ------------------------------------------------------------------ Atualidade
+export type Categoria = "imprensa" | "governo" | "norma";
+export type Escopo = "federal" | "estadual" | "municipal" | "internacional" | "indefinido";
+
+export interface Noticia {
+  id: number;
+  titulo: string;
+  url: string;
+  veiculo: string | null;
+  publicado_em: string | null;
+  resumo: string | null;
+  categoria: Categoria;
+  escopo: Escopo;
+  uf: string | null;
+  municipio: string | null;
+  temas: string[];
+  nota: number;
+  ocorrencias: number;
+  destaque: boolean;
+  destacado_por: string | null;
+  descoberto_em: string;
+}
+
+export const ROTULO_CATEGORIA: Record<Categoria, string> = { imprensa: "Imprensa", governo: "Governo", norma: "Leis e normas" };
+export const ROTULO_ESCOPO: Record<Escopo, string> = {
+  federal: "Federal", estadual: "Estadual", municipal: "Municipal", internacional: "Outros países", indefinido: "Sem esfera",
+};
+
+export const NOME_UF: Record<string, string> = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal",
+  ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais",
+  PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte",
+  RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
