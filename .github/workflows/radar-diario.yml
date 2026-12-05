@@ -1,13 +1,21 @@
 name: Radar mobilidade diário
 
 on:
+  # O disparo principal vem do Supabase às 7h17 (supabase/agendamento.sql), porque o agendamento do GitHub
+  # pode atrasar horas. Estes horários são reserva: se a rodada do dia já aconteceu, a tentativa não faz nada.
   schedule:
-    # 10:17 UTC = 07:17 em Brasília, todos os dias. O GitHub pode atrasar alguns minutos.
-    - cron: "17 10 * * *"
+    - cron: "17 10 * * *"   # 07:17 em Brasília
+    - cron: "17 11 * * *"   # 08:17
+    - cron: "17 12 * * *"   # 09:17
+    - cron: "17 14 * * *"   # 11:17
   workflow_dispatch:
     inputs:
       seco:
         description: "Teste sem gravar no banco"
+        type: boolean
+        default: false
+      agendado:
+        description: "Rodada automática (não faz nada se já rodou hoje)"
         type: boolean
         default: false
 
@@ -58,4 +66,10 @@ jobs:
           for v in LLM_API_KEY LLM_BASE_URL MODELO_TRIAGEM MODELO_BUSCA SMTP_HOST SMTP_PORTA SMTP_REMETENTE; do
             if [ -z "${!v}" ]; then unset "$v"; fi
           done
-          if [ "${{ inputs.seco }}" = "true" ]; then python -m radar --seco; else python -m radar; fi
+          if [ "${{ inputs.seco }}" = "true" ]; then
+            python -m radar --seco
+          elif [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.agendado }}" = "true" ]; then
+            python -m radar --agendado
+          else
+            python -m radar
+          fi

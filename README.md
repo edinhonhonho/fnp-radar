@@ -123,3 +123,10 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... GEMINI_API_KEY=... python -m rada
 # painel (sem .env.local abre em modo demonstração)
 cd painel && npm install && npm run dev
 ```
+
+### Horário da rodada
+
+O agendamento do GitHub Actions não garante horário e pode atrasar horas. Por isso o disparo principal vem do Supabase,
+às 7h17 de Brasília (`supabase/agendamento.sql`, com um token do GitHub guardado no Vault). O GitHub ainda tenta às 7h17,
+8h17, 9h17 e 11h17 como reserva; cada tentativa confere se a rodada do dia já aconteceu e, se sim, não faz nada.
+

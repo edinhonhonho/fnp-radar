@@ -411,3 +411,21 @@ def test_email_diario_vai_para_membros_com_noticias(monkeypatch):
     corpo = msg.get_body(("html",)).get_content()
     assert "Contran muda regra de velocidade" in corpo and "Muda a sinalização das prefeituras" in corpo
     assert "Recife mexeu em faixas de ônibus." in corpo and "https://radar.fnp.org.br/#atualidade" in corpo
+
+
+def test_tentativa_agendada_pula_se_ja_rodou_hoje():
+    from datetime import datetime, timezone
+    from radar.principal import ja_rodou_hoje
+
+    class B:
+        def __init__(self, linhas): self.linhas, self.params = linhas, None
+        def selecionar(self, tabela, params=None, limite=10000):
+            self.params = params
+            return self.linhas
+
+    b = B([{"id": 1}])
+    # 01:30 UTC de 5/12 ainda é 22:30 de 4/12 em Brasília: conta desde a meia-noite de 4/12 (03:00 UTC).
+    assert ja_rodou_hoje(b, datetime(2026, 12, 5, 1, 30, tzinfo=timezone.utc))
+    assert b.params["iniciado_em"] == "gte.2026-12-04T03:00:00+00:00"
+    assert b.params["status"] == "in.(ok,parcial)"
+    assert not ja_rodou_hoje(B([]), datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc))

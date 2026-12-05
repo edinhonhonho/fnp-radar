@@ -317,9 +317,22 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
     return {"status": status, "estatisticas": dict(ex.estat), "novas": novas}
 
 
+def ja_rodou_hoje(banco: Banco, agora_utc: datetime | None = None) -> bool:
+    """Diz se já houve uma rodada completa hoje, no horário de Brasília (UTC-3)."""
+    agora_utc = agora_utc or datetime.now(timezone.utc)
+    meia_noite_brt = (agora_utc - timedelta(hours=3)).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(hours=3)
+    linhas = banco.selecionar("execucoes", {
+        "select": "id", "status": "in.(ok,parcial)",
+        "iniciado_em": f"gte.{meia_noite_brt.isoformat()}",
+    }, limite=1)
+    return bool(linhas)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Radar mobilidade: execução diária")
     ap.add_argument("--seco", action="store_true", help="não grava nada no banco (teste)")
+    ap.add_argument("--agendado", action="store_true",
+                    help="rodada automática: não faz nada se já houve uma rodada completa hoje")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg = Config()
@@ -330,6 +343,9 @@ def main(argv: list[str] | None = None) -> int:
         log.error("Faltam variáveis de ambiente: %s", ", ".join(faltando))
         return 2
     banco = Banco(cfg.supabase_url, cfg.supabase_key)
+    if args.agendado and not cfg.seco and ja_rodou_hoje(banco):
+        log.info("Já houve uma rodada completa hoje; esta tentativa agendada não faz nada.")
+        return 0
     from .util import cliente_http
 
     with cliente_http() as cliente:
