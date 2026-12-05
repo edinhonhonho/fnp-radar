@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Nota } from "./Nota";
 import { api } from "./api";
 import { semAcento } from "./formato";
 import { NOME_UF, ROTULO_CATEGORIA, ROTULO_ESCOPO, ROTULO_TEMA, type Categoria, type Escopo, type Noticia } from "./tipos";
@@ -294,12 +295,8 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
                 {ns.map((n) => (
                   <li key={n.id} className={`noticia esfera-${n.escopo} ${n.destaque ? "destacada" : ""}`}>
                     <div className="noticia-meta">
-                      <span className="noticia-nota" title={`Nota ${n.nota} de 5`}>
-                        <span className="item-nota" aria-label={`Nota ${n.nota} de 5: ${faixa(n.nota)[1]}`}>
-                          {[1, 2, 3, 4, 5].map((k) => (
-                            <i key={k} className={k <= n.nota ? "cheia" : ""} />
-                          ))}
-                        </span>
+                      <span className="noticia-nota">
+                        <Nota valor={n.nota} extra={faixa(n.nota)[1]} />
                         {f.ordem === "recentes" && <span aria-hidden>{faixa(n.nota)[1]}</span>}
                       </span>
                       <span className="noticia-esfera">{ROTULO_ESCOPO[n.escopo]}</span>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Nota } from "./Nota";
 import { api } from "./api";
 import { ATALHOS_STATUS, Detalhe } from "./Detalhe";
 import { dataCurta, diasAte, nomeCurto, quandoFoi, semAcento, textoValor } from "./formato";
@@ -317,11 +318,7 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
                     <span className="item-lado">
                       <span className={`item-prazo ${d !== null && d >= 0 && d <= 14 ? "urgente" : ""}`}>{rel.grande}</span>
                       <span className="item-data">{rel.pequeno}</span>
-                      <span className="item-nota" title={`Nota ${o.nota} de 5`} aria-label={`Nota ${o.nota} de 5`}>
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <i key={n} className={n <= o.nota ? "cheia" : ""} />
-                        ))}
-                      </span>
+                      <Nota valor={o.nota} />
                     </span>
                   </button>
                 </li>

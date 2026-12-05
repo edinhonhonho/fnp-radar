@@ -147,10 +147,10 @@ def _secao(titulo: str, nota: str, conteudo: str) -> str:
 
 
 def _barrinhas(nota: int) -> str:
-    """A mesma régua de cinco tracinhos do painel."""
-    return "".join(
+    """A mesma régua do painel: "Nota 4" escrito e cinco tracinhos."""
+    return f'<span style="font:400 12px {FONTE};color:{TEXTO_2};margin-right:6px">Nota <b style="color:{MARINHO}">{nota}</b></span>' + "".join(
         f'<span style="display:inline-block;width:9px;height:4px;border-radius:2px;margin-right:2px;'
-        f'background:{AMARELO if i <= nota else LINHA}"></span>'
+        f'background:{AMARELO if i <= nota else "#c7d0de"}"></span>'
         for i in range(1, 6)
     )
 

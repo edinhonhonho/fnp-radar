@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Nota } from "./Nota";
 import { api } from "./api";
 import { dataCurta, dominio, nomeCurto, quandoFoi, textoPrazo, textoValor } from "./formato";
 import {
@@ -51,12 +52,7 @@ export function Detalhe({ o, membros, aoMudar, aoErro, podeEditar }: Props) {
       <header className="detalhe-cabeca">
         <div className="detalhe-meta">
           <span className={`etiqueta tipo-${o.tipo}`}>{ROTULO_TIPO[o.tipo]}</span>
-          <span className="nota" aria-label={`Nota ${o.nota} de 5`}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <i key={n} className={n <= o.nota ? "cheia" : ""} />
-            ))}
-            <b aria-hidden>nota {o.nota}</b>
-          </span>
+          <Nota valor={o.nota} grande />
           {o.ocorrencias > 1 && <span className="ecos" title="Quantas vezes o radar encontrou esta oportunidade em lugares diferentes">visto {o.ocorrencias}×</span>}
         </div>
         <h2>{o.titulo}</h2>

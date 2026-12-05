@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Nota } from "./Nota";
 import type { Session } from "@supabase/supabase-js";
 import { api, MODO_DEMO, sb } from "./api";
 import { Configuracoes, SECOES_CONFIG, type SecaoConfig } from "./Configuracoes";
@@ -503,11 +504,7 @@ function Radar(props: {
                       </span>
                       <span className="mira-titulo">{o.titulo}</span>
                     </span>
-                    <span className="mira-nota" aria-label={`Nota ${o.nota} de 5`}>
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <i key={n} className={n <= o.nota ? "cheia" : ""} />
-                      ))}
-                    </span>
+                    <Nota valor={o.nota} />
                   </button>
                 </li>
               ))}
@@ -532,11 +529,7 @@ function Radar(props: {
                   <button className={`cartao tipo-${o.tipo}`} onClick={() => aoAbrir(o)}>
                     <span className="cartao-topo">
                       <span className="cartao-tipo">{ROTULO_TIPO[o.tipo]}</span>
-                      <span className="mira-nota" aria-label={`Nota ${o.nota} de 5`}>
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <i key={n} className={n <= o.nota ? "cheia" : ""} />
-                        ))}
-                      </span>
+                      <Nota valor={o.nota} />
                     </span>
                     <span className="cartao-titulo">{o.titulo}</span>
                     {o.resumo && <span className="cartao-resumo">{o.resumo}</span>}
