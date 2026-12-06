@@ -80,13 +80,14 @@ Quem tem conta Google @fnp.org.br entra sozinho na equipe no primeiro acesso, e 
 
 ## Uso no dia a dia
 
-- **Oportunidades, Panorama:** o centro é hoje e a distância até o centro é o tempo até o prazo. Cada traço é um edital ou prêmio, o comprimento é a nota, e cada financiador fica sempre na mesma direção. O círculo rosado marca os próximos 14 dias. Embaixo, a conta do que ficou fora do radar e por quê.
+- **Início:** capa no estilo de portal de notícias, com a manchete do dia, notícias em destaque, editais e prêmios com prazo mais perto, últimas notícias e sinais. Quando a página de origem tem foto de capa, ela aparece no cartão (rode `supabase/imagens.sql` uma vez para o robô guardar as fotos). Mais abaixo ficam o radar de prazos e a situação da equipe.
+- **Prazos no radar (dentro do Início):** o centro é hoje e a distância até o centro é o tempo até o prazo. Cada traço é um edital ou prêmio, o comprimento é a nota, e cada financiador fica sempre na mesma direção. O círculo rosado marca os próximos 14 dias. Embaixo, a conta do que ficou fora do radar e por quê.
 - **Oportunidades, Triagem:** a lista de editais e prêmios que o robô achou, separada por faixa de prazo. `↑`/`↓` (ou `j`/`k`) navegam, `Enter` abre o site e `/` busca. Admins também mudam a situação pelo teclado: `a` avaliando, `v` vamos submeter, `s` submetido, `d` descartado, `n` novo.
 - **Sinais:** um sinal é um passo de quem financia (programa ou fundo novo, rodada prevista, cidade nova, parceria) que ainda não tem inscrição. A pergunta que separa sinal de notícia: alguém vai pôr dinheiro em mobilidade? Admins marcam Acompanhar ou Sem interesse.
 - **Atualidade:** notícias por dia, com filtro por esfera (federal, estadual, municipal, outros países), fonte (imprensa, governo, leis e normas), estado no mapa, cidade, tema e período. "Em N veículos" mostra quando a mesma notícia saiu em vários lugares. Admins marcam destaques, por exemplo para montar um clipping.
   - De onde vêm: sites monitorados (feeds e páginas de notícias, como a Agência Senado), buscas no Google Notícias (inclusive `site:gov.br` para sites de governo) e projetos de lei apresentados na Câmara dos Deputados na última semana, pelos dados abertos da Câmara. Tudo fica em Configurações > Atualidade, junto com os critérios que a IA usa para selecionar e classificar.
 - **Configurações** (botão ao lado da foto): páginas monitoradas, buscas diárias, régua de avaliação (o texto que a IA usa para dar nota), execuções do robô e o calendário de quando cada financiador abriu oportunidades.
-- `Ctrl K` (ou `Cmd K`) procura qualquer oportunidade ou leva a qualquer tela. `g` seguido de `o` (panorama), `t` (triagem), `s` (sinais), `a` (atualidade) ou `c` (configurações) troca de tela.
+- `Ctrl K` (ou `Cmd K`) procura qualquer oportunidade ou leva a qualquer tela. `g` seguido de `i` (início), `o` (oportunidades), `s` (sinais), `a` (atualidade) ou `c` (configurações) troca de tela.
 
 **Quem pode mudar o quê:** todo mundo da equipe vê tudo. Só admins mudam situação, responsável, anotações, destaques, fontes, buscas e a régua. O banco garante isso, não só o painel.
 

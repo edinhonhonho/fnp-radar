@@ -26,6 +26,7 @@ export interface Oportunidade {
   anotacoes: string | null;
   descoberto_em: string;
   atualizado_em: string;
+  imagem?: string | null;
 }
 
 export interface Fonte {
@@ -182,6 +183,7 @@ export interface Noticia {
   destaque: boolean;
   destacado_por: string | null;
   descoberto_em: string;
+  imagem?: string | null;
 }
 
 export const ROTULO_CATEGORIA: Record<Categoria, string> = { imprensa: "Imprensa", governo: "Governo", norma: "Leis e normas" };

@@ -188,3 +188,48 @@ def _texto_pdf(conteudo: bytes, limite: int) -> tuple[str, str]:
     except Exception as e:  # noqa: BLE001
         log.warning("PDF ilegível: %s", e)
         return "", ""
+
+
+# ------------------------------------------------------------------ imagem de capa
+_SEM_IMAGEM = ("news.google.com", "google.com/rss")
+_LIXO_IMAGEM = ("logo", "favicon", "sprite", "placeholder", "default-image", "avatar", "1x1", "pixel")
+
+
+def imagem_valida(url: str | None, base: str | None = None) -> str | None:
+    """Devolve a URL absoluta da imagem, ou None se não parece uma foto de capa."""
+    from urllib.parse import urljoin, urlparse
+
+    if not url or not isinstance(url, str):
+        return None
+    url = url.strip()
+    if base:
+        url = urljoin(base, url)
+    p = urlparse(url)
+    if p.scheme not in ("http", "https") or not p.netloc or len(url) > 600:
+        return None
+    caminho = url.lower().split("?")[0]
+    if any(t in caminho for t in _LIXO_IMAGEM) or caminho.endswith((".svg", ".ico", ".gif")):
+        return None
+    return url
+
+
+def imagem_da_pagina(cliente: httpx.Client, url: str, resposta: httpx.Response | None = None) -> str | None:
+    """Foto de capa de uma página (og:image ou twitter:image). Nunca levanta erro: sem imagem, devolve None.
+    Se a página já foi baixada, passe `resposta` para não baixar de novo."""
+    if not url or any(t in url for t in _SEM_IMAGEM):
+        return None
+    try:
+        r = resposta if resposta is not None else baixar(cliente, url)
+        if "html" not in r.headers.get("content-type", "html").lower():
+            return None
+        from bs4 import BeautifulSoup
+
+        sopa = BeautifulSoup(r.text[:400_000], "lxml")
+        for atributo, nome in (("property", "og:image"), ("name", "twitter:image"), ("property", "og:image:url"), ("name", "twitter:image:src")):
+            tag = sopa.find("meta", attrs={atributo: nome})
+            achada = imagem_valida(tag.get("content") if tag else None, str(r.url))
+            if achada:
+                return achada
+    except Exception:  # noqa: BLE001
+        return None
+    return None

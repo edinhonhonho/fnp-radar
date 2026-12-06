@@ -137,6 +137,9 @@ const noticias: Noticia[] = [
   nt(260, "estadual", "imprensa", "Pará anuncia BRT metropolitano em Belém", "As obras devem começar no segundo semestre, com recursos estaduais e financiamento externo.", "Jornal Exemplo", "PA", null, ["transporte_coletivo"], 3),
 ];
 noticias.forEach((n, i) => { n.motivo = MOTIVOS[i] ?? null; });
+// Fotos de capa de demonstração (ilustrações em /demo). Só algumas notícias têm foto, como no dado real.
+[0, 2, 4, 6, 8, 9, 13, 15, 19].forEach((i, k) => { if (noticias[i]) noticias[i].imagem = `/demo/capa-${(k % 6) + 1}.svg`; });
+[0, 2, 6, 10, 11].forEach((i, k) => { if (oportunidades[i]) oportunidades[i].imagem = `/demo/capa-${((k + 3) % 6) + 1}.svg`; });
 
 
 const perfil: Perfil = {

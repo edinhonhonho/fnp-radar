@@ -105,7 +105,7 @@ export const api = {
     for (let de = 0; de < 6000; de += 1000) {
       const r = await sb
         .from("noticias")
-        .select("id,titulo,url,veiculo,publicado_em,resumo,categoria,escopo,uf,municipio,temas,nota,ocorrencias,destaque,destacado_por,descoberto_em")
+        .select("*")
         .gte("descoberto_em", desde)
         .order("descoberto_em", { ascending: false })
         .range(de, de + 999);

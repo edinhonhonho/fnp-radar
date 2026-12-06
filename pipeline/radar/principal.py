@@ -11,10 +11,10 @@ import httpx
 
 from . import atualidade, coleta, resumo
 from .config import Config
-from .db import Banco
+from .db import Banco, inserir_tolerante
 from .dedup import Indice
 from .triagem import ErroConfigLLM, ErroLLM, triar_lote
-from .util import BloqueadoPorRobots, baixar, dominio, hash_url, normalizar_titulo, texto_principal, url_canonica
+from .util import BloqueadoPorRobots, baixar, dominio, imagem_da_pagina, hash_url, normalizar_titulo, texto_principal, url_canonica
 
 log = logging.getLogger("radar")
 
@@ -43,6 +43,29 @@ class Execucao:
         texto = msg % args if args else msg
         log.error(texto)
         self.linhas.append(f"{datetime.now(timezone.utc):%H:%M:%S} ERRO {texto}")
+
+
+_COLUNAS_AUSENTES: set[str] = set()
+
+
+def completar_imagens(cfg: Config, banco: Banco, cliente: httpx.Client, ex, limite: int = 30) -> int:
+    """Pega a foto de capa dos achados recentes que ainda não têm (os de antes desta função existir).
+    Quem não tem foto na página fica com texto vazio, para não tentar de novo todo dia."""
+    feitas = 0
+    desde = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    for tabela, filtro in (("noticias", {"descoberto_em": f"gte.{desde}"}), ("oportunidades", {"descoberto_em": f"gte.{desde}", "status": "neq.descartado"})):
+        try:
+            sem = banco.selecionar(tabela, {"select": "id,url", "imagem": "is.null", "order": "descoberto_em.desc", **filtro}, limite=limite)
+        except httpx.HTTPStatusError:
+            ex.info("Imagens: coluna imagem não existe em %s; rode supabase/imagens.sql.", tabela)
+            continue
+        for linha in sem[:limite]:
+            achada = imagem_da_pagina(cliente, linha["url"]) or ""
+            if not cfg.seco:
+                banco.atualizar(tabela, {"id": f"eq.{linha['id']}"}, {"imagem": achada})
+            feitas += 1 if achada else 0
+            time.sleep(0.5)
+    return feitas
 
 
 def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = None) -> dict:
@@ -170,6 +193,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
                     item["url"] = str(r.url)
                     item["titulo"] = titulo or c.titulo
                     item["texto"] = texto
+                    item["imagem"] = imagem_da_pagina(cliente, item["url"], r)
                 except BloqueadoPorRobots:
                     item["texto"] = ""
                     ex.estat["bloqueados_robots"] += 1
@@ -247,9 +271,10 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
                     "origem": c.origem,
                     "fonte_id": c.fonte_id,
                     "consulta": c.consulta,
+                    "imagem": (item["imagem"] if "imagem" in item else imagem_da_pagina(cliente, url_final)) or "",
                 }
                 if not cfg.seco:
-                    gravada = banco.inserir("oportunidades", nova)[0]
+                    gravada = inserir_tolerante(banco, "oportunidades", nova, ("imagem",), _COLUNAS_AUSENTES, ex.info)[0]
                     nova["id"] = gravada["id"]
                 indice.adicionar({**nova, "ocorrencias": 1, "urls_alternativas": []})
                 novas.append(nova)
@@ -269,6 +294,12 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
                 noticias_novas = atualidade.rodar(cfg, banco, cliente, buscas_atualidade, ex, hoje, fontes_atualidade, perfil.get("texto_atualidade")) or []
             except Exception as e:  # noqa: BLE001
                 ex.erro("Atualidade interrompida: %s: %s", type(e).__name__, str(e)[:300])
+
+        # ------------------------------------------------------------------ fotos de capa
+        try:
+            ex.estat["imagens_novas"] = completar_imagens(cfg, banco, cliente, ex)
+        except Exception as e:  # noqa: BLE001
+            ex.info("Imagens: não foi possível completar (%s)", str(e)[:150])
 
         # ------------------------------------------------------------------ arrumação
         if not cfg.seco:

@@ -62,3 +62,21 @@ class Banco:
     def atualizar(self, tabela: str, filtro: dict[str, str], valores: dict[str, Any]) -> None:
         r = self.c.patch(f"{self.base}/{tabela}", params=filtro, json=valores, headers={"Prefer": "return=minimal"})
         r.raise_for_status()
+
+
+def inserir_tolerante(banco, tabela: str, linha: dict, opcionais: tuple[str, ...], ausentes: set[str], aviso=None, retornar: bool = True) -> list[dict]:
+    """Insere a linha; se o banco ainda não tem alguma coluna opcional (SQL novo ainda não rodado), grava sem ela.
+    `ausentes` guarda as colunas já descobertas como faltando, para não repetir o erro."""
+    import httpx
+
+    while True:
+        corpo = {k: v for k, v in linha.items() if k not in ausentes}
+        try:
+            return banco.inserir(tabela, corpo, retornar=retornar)
+        except httpx.HTTPStatusError as e:
+            faltando = next((c for c in opcionais if c in corpo and c in e.response.text), None)
+            if not faltando:
+                raise
+            ausentes.add(faltando)
+            if aviso:
+                aviso(f"coluna {faltando} não existe em {tabela}; rode supabase/imagens.sql para guardar as fotos de capa.")

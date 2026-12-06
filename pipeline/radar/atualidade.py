@@ -19,7 +19,8 @@ from bs4 import BeautifulSoup
 from . import coleta
 from .dedup import titulos_parecidos
 from .triagem import TEMAS, ErroConfigLLM, ErroLLM, chamar_llm
-from .util import BloqueadoPorRobots, baixar, limpar_espacos, normalizar_titulo, url_canonica
+from .db import inserir_tolerante
+from .util import BloqueadoPorRobots, baixar, imagem_da_pagina, imagem_valida, limpar_espacos, normalizar_titulo, url_canonica
 
 log = logging.getLogger("radar")
 
@@ -145,6 +146,22 @@ def _sobre_mobilidade(texto: str) -> bool:
     return coleta._tem(texto, TERMOS_MOBILIDADE)
 
 
+def _imagem_do_item(e, link: str) -> str | None:
+    """Imagem que o próprio feed já traz (media:content, miniatura, anexo ou <img> do resumo)."""
+    for campo in ("media_content", "media_thumbnail"):
+        for m in e.get(campo) or []:
+            achada = imagem_valida(m.get("url"), link)
+            if achada:
+                return achada
+    for enc in e.get("enclosures") or []:
+        if str(enc.get("type", "")).startswith("image") or str(enc.get("href", "")).lower().split("?")[0].endswith((".jpg", ".jpeg", ".png", ".webp")):
+            achada = imagem_valida(enc.get("href") or enc.get("url"), link)
+            if achada:
+                return achada
+    img = BeautifulSoup(e.get("summary", "") or "", "lxml").find("img")
+    return imagem_valida(img.get("src") if img else None, link)
+
+
 def coletar_feed(cliente: httpx.Client, fonte: dict) -> coleta.ResultadoFonte:
     """Feed de notícias: guarda os links vistos e devolve só os itens novos que falam de mobilidade."""
     anteriores = set(fonte.get("snapshot_links") or [])
@@ -177,7 +194,7 @@ def coletar_feed(cliente: httpx.Client, fonte: dict) -> coleta.ResultadoFonte:
             publicado = datetime(*e["published_parsed"][:6], tzinfo=timezone.utc).isoformat()
         candidatos.append(coleta.Candidato(
             url=link, titulo=titulo, texto=f"{titulo}. {resumo}", origem="rss", fonte_id=fonte["id"],
-            extra={"veiculo": fonte["nome"], "publicado": publicado, "motor": "fonte"},
+            extra={"veiculo": fonte["nome"], "publicado": publicado, "motor": "fonte", "imagem": _imagem_do_item(e, link)},
         ))
     snapshot = list(dict.fromkeys(atuais + list(anteriores)))[:3000]
     return coleta.ResultadoFonte(
@@ -223,22 +240,12 @@ def validar(bruto: dict) -> dict:
     }
 
 
-_SEM_MOTIVO = False
+_COLUNAS_AUSENTES: set[str] = set()
 
 
 def _inserir_noticia(banco, nova: dict, ex) -> None:
-    """Grava a notícia. Se o banco ainda não tem a coluna motivo (atualidade.sql antigo), grava sem ela."""
-    global _SEM_MOTIVO
-    if _SEM_MOTIVO:
-        nova = {k: v for k, v in nova.items() if k != "motivo"}
-    try:
-        banco.inserir("noticias", nova, retornar=False)
-    except httpx.HTTPStatusError as e:
-        if "motivo" not in e.response.text or _SEM_MOTIVO:
-            raise
-        _SEM_MOTIVO = True
-        ex.info("Atualidade: coluna motivo não existe; rode de novo supabase/atualidade.sql para guardar o porquê da nota.")
-        banco.inserir("noticias", {k: v for k, v in nova.items() if k != "motivo"}, retornar=False)
+    """Grava a notícia. Se o banco ainda não tem as colunas motivo ou imagem, grava sem elas."""
+    inserir_tolerante(banco, "noticias", nova, ("motivo", "imagem"), _COLUNAS_AUSENTES, ex.info, retornar=False)
 
 
 def classificar_lote(cliente: httpx.Client, cfg, lote: list[dict], hoje: str, regua: str | None = None) -> dict[str, dict]:
@@ -340,7 +347,7 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
         fila.append({
             "id": str(len(fila)), "url": c.url, "canon": canon, "titulo": titulo, "tn": tn, "texto": c.texto,
             "veiculo": veiculo, "publicado": c.extra.get("publicado"), "categoria": c.extra.get("categoria"),
-            "origem": c.extra.get("motor", "google_news"), "consulta": c.consulta, "ocorrencias": 1,
+            "origem": c.extra.get("motor", "google_news"), "consulta": c.consulta, "ocorrencias": 1, "imagem": c.extra.get("imagem"),
         })
     fila.sort(key=lambda f: (-f["ocorrencias"], f["origem"] == "google_news"))
     if len(fila) > cfg.max_atualidade:
@@ -389,6 +396,7 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
                 "temas": r["temas"],
                 "nota": r["nota"],
                 "motivo": r.get("motivo"),
+                "imagem": item.get("imagem") or imagem_da_pagina(cliente, item["url"]) or "",
                 "origem": item["origem"],
                 "consulta": item["consulta"],
                 "ocorrencias": item["ocorrencias"],

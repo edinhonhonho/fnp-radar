@@ -429,3 +429,16 @@ def test_tentativa_agendada_pula_se_ja_rodou_hoje():
     assert b.params["iniciado_em"] == "gte.2026-12-04T03:00:00+00:00"
     assert b.params["status"] == "in.(ok,parcial)"
     assert not ja_rodou_hoje(B([]), datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc))
+
+
+def test_imagem_da_pagina_e_do_feed():
+    from radar.util import imagem_da_pagina, imagem_valida
+
+    html = '<html><head><meta property="og:image" content="/fotos/capa.jpg"></head></html>'
+    transporte = httpx.MockTransport(lambda req: httpx.Response(200, text=html, headers={"content-type": "text/html"}))
+    with httpx.Client(transport=transporte) as cliente:
+        assert imagem_da_pagina(cliente, "https://exemplo.gov.br/noticia", httpx.Response(200, text=html, headers={"content-type": "text/html"}, request=httpx.Request("GET", "https://exemplo.gov.br/noticia"))) == "https://exemplo.gov.br/fotos/capa.jpg"
+        assert imagem_da_pagina(cliente, "https://news.google.com/rss/articles/abc") is None
+    assert imagem_valida("https://x.com/logo.png") is None
+    assert imagem_valida("javascript:alert(1)") is None
+    assert imagem_valida("/a/b.jpg", "https://x.com/p") == "https://x.com/a/b.jpg"
