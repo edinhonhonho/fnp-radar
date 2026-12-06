@@ -385,7 +385,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
 
 /* ------------------------------------------------------------------ triagem */
 .conteudo.tela-triagem { max-width: none; padding: 0; }
-.triagem { display: grid; grid-template-columns: minmax(360px, 460px) 1fr; height: calc(100vh - 61px - 45px); }
+.triagem { display: grid; grid-template-columns: minmax(360px, 460px) 1fr; height: calc(100vh - 61px); }
 .triagem-lista { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--linha); background: var(--painel); }
 .filtros { padding: 16px 18px 12px; display: grid; gap: 12px; border-bottom: 1px solid var(--linha); }
 .tela-triagem .faixa-demo { display: none; }
@@ -683,7 +683,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
   .atalho-paleta span { display: none; }
   .conteudo { padding: 24px 16px 60px; }
   .varredura { padding: 12px; }
-  .triagem { grid-template-columns: 1fr; height: calc(100vh - 105px - 45px); }
+  .triagem { grid-template-columns: 1fr; height: calc(100vh - 105px); }
   .subabas { top: 105px; padding: 0 16px; }
   .subabas-dica { display: none; }
   .triagem-detalhe { display: none; }
