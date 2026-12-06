@@ -59,6 +59,10 @@ class Banco:
         )
         r.raise_for_status()
 
+    def apagar(self, tabela: str, filtro: dict[str, str]) -> None:
+        r = self.c.delete(f"{self.base}/{tabela}", params=filtro, headers={"Prefer": "return=minimal"})
+        r.raise_for_status()
+
     def atualizar(self, tabela: str, filtro: dict[str, str], valores: dict[str, Any]) -> None:
         r = self.c.patch(f"{self.base}/{tabela}", params=filtro, json=valores, headers={"Prefer": "return=minimal"})
         r.raise_for_status()

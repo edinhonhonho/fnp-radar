@@ -1,5 +1,6 @@
 """Execução completa contra um banco falso e uma internet simulada."""
 import json
+from collections import defaultdict
 from datetime import date
 
 import httpx
@@ -40,6 +41,10 @@ class BancoFalso:
                 existentes[l[conflito]].update(l)
             else:
                 self.t[tabela].append(dict(l))
+
+    def apagar(self, tabela, filtro):
+        for k, v in filtro.items():
+            self.t[tabela] = [l for l in self.t.get(tabela, []) if str(l.get(k)) != v.replace('eq.', '')]
 
     def atualizar(self, tabela, filtro, valores):
         for l in self.t.get(tabela, []):
@@ -442,3 +447,16 @@ def test_imagem_da_pagina_e_do_feed():
     assert imagem_valida("https://x.com/logo.png") is None
     assert imagem_valida("javascript:alert(1)") is None
     assert imagem_valida("/a/b.jpg", "https://x.com/p") == "https://x.com/a/b.jpg"
+
+
+def test_noticias_do_mesmo_fato_com_titulos_diferentes_sao_juntadas():
+    from radar.atualidade import mesma_noticia, unificar_repetidas
+
+    a = {"id": 1, "titulo": "Projeto veta recursos públicos para empresas de transporte ligadas ao crime", "resumo": "Governo Federal envia ao Congresso proposta que impacta as concessões e contratos de transporte público em todo o país.", "nota": 5, "destaque": False, "ocorrencias": 1, "descoberto_em": "2026-12-02T10:00:00+00:00"}
+    b = {"id": 2, "titulo": "Projeto de lei federal visa restringir repasses a empresas ligadas ao crime", "resumo": "O governo enviou ao Congresso projeto que impede empresas ligadas ao crime organizado de receberem dinheiro público, afetando concessões de ônibus.", "nota": 5, "destaque": False, "ocorrencias": 1, "descoberto_em": "2026-12-02T11:00:00+00:00"}
+    c = {"id": 3, "titulo": "Campinas adota tarifa zero aos domingos", "resumo": "A medida vale por seis meses.", "nota": 3, "destaque": False, "ocorrencias": 1, "descoberto_em": "2026-12-02T12:00:00+00:00"}
+    assert mesma_noticia(a, b) and not mesma_noticia(a, c)
+    banco = BancoFalso({"noticias": [a, b, c]})
+    ex = type("E", (), {"info": lambda *x, **k: None, "estat": defaultdict(int)})()
+    assert unificar_repetidas(banco, ex, date(2026, 12, 6)) == 1
+    assert [n["id"] for n in banco.t["noticias"]] == [1, 3] and banco.t["noticias"][0]["ocorrencias"] == 2

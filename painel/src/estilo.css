@@ -1069,3 +1069,23 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
   .numero strong { font-size: 1.6rem; }
   .painel-secao { padding: 18px 16px 6px; }
 }
+
+/* ------------------------------------------------------------------ ajustes: manchete discreta e radar num cartão só */
+.numeros { display: none; }
+.inicio-data { margin-bottom: -20px; }
+.capa { grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 24px; }
+.manchete { grid-template-columns: minmax(0, 1fr); box-shadow: none; }
+.manchete-foto { aspect-ratio: 16 / 7; max-height: 220px; }
+.manchete-texto, .manchete:not(.com-foto) .manchete-texto { padding: 18px 22px 20px; gap: 8px; }
+.manchete h2, .manchete:not(.com-foto) h2 { font-size: clamp(1.25rem, 1.8vw, 1.6rem); line-height: 1.2; letter-spacing: -0.02em; }
+.manchete-resumo { font-size: var(--t-14); }
+.manchete-motivo { font-size: var(--t-14); padding: 6px 12px; }
+.manchete:not(.com-foto) { background: var(--painel); border: 1px solid var(--linha); border-left: 5px solid var(--azul); color: inherit; }
+.manchete:not(.com-foto) .kicker, .manchete:not(.com-foto) .manchete-resumo, .manchete:not(.com-foto) .materia-pe { color: var(--texto-2); }
+.manchete:not(.com-foto) .manchete-motivo { background: var(--painel-2); color: var(--texto); }
+.manchete:not(.com-foto) .noticia-esfera { color: inherit; }
+.selo-destaque { background: var(--painel-2); color: var(--texto-2); font-weight: 700; }
+
+.radar-palco { gap: 0; border-radius: var(--raio-g); overflow: hidden; border: 1px solid var(--linha); background: var(--painel); margin-bottom: 40px; }
+.radar-palco .varredura { border-radius: 0; }
+.radar-palco .na-mira { border: 0; border-radius: 0; }

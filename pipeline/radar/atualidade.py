@@ -142,6 +142,32 @@ def buscar_camara(cliente: httpx.Client, palavra: str, desde: date) -> list[cole
     return saida
 
 
+_PARADAS = {
+    "para", "com", "uma", "uns", "umas", "dos", "das", "nos", "nas", "pela", "pelo", "pelas", "pelos", "que", "por", "sobre", "entre",
+    "mais", "como", "sua", "seu", "suas", "seus", "este", "esta", "esse", "essa", "isso", "ate", "apos", "ainda", "tambem", "seja",
+    "visa", "preve", "anuncia", "divulga", "lanca", "aprova", "propoe", "envia", "enviou", "diz", "tem", "ter", "sera", "serao",
+}
+
+
+def _radicais(texto: str) -> set[str]:
+    """Palavras que dizem do que a notícia fala, cortadas em 5 letras para juntar flexões (empresa, empresas)."""
+    return {p[:5] for p in normalizar_titulo(texto).split() if len(p) >= 4 and p not in _PARADAS}
+
+
+def mesma_noticia(a: dict, b: dict) -> bool:
+    """Duas notícias do mesmo fato, mesmo com títulos escritos de jeitos diferentes.
+    Compara os radicais das palavras do título e, depois, do título com o resumo."""
+    if titulos_parecidos(a.get("titulo_normalizado") or normalizar_titulo(a.get("titulo", "")), b.get("titulo_normalizado") or normalizar_titulo(b.get("titulo", ""))):
+        return True
+    ta, tb = _radicais(a.get("titulo", "")), _radicais(b.get("titulo", ""))
+    comuns = ta & tb
+    if len(comuns) >= 4 and len(comuns) / max(1, min(len(ta), len(tb))) >= 0.5:
+        return True
+    ca, cb = _radicais(f"{a.get('titulo', '')} {a.get('resumo') or ''}"), _radicais(f"{b.get('titulo', '')} {b.get('resumo') or ''}")
+    comuns = ca & cb
+    return len(comuns) >= 6 and len(comuns) / max(1, min(len(ca), len(cb))) >= 0.5
+
+
 def _sobre_mobilidade(texto: str) -> bool:
     return coleta._tem(texto, TERMOS_MOBILIDADE)
 
@@ -266,6 +292,43 @@ def classificar_lote(cliente: httpx.Client, cfg, lote: list[dict], hoje: str, re
     return saida
 
 
+def unificar_repetidas(banco, ex, hoje: date, seco: bool = False) -> int:
+    """Junta notícias já guardadas que contam o mesmo fato: fica a marcada como destaque, ou a de maior nota,
+    ou a mais antiga; as outras somam em "ocorrencias" e saem da lista."""
+    desde = (hoje - timedelta(days=14)).isoformat()
+    try:
+        linhas = banco.selecionar(
+            "noticias", {"select": "id,titulo,resumo,nota,destaque,ocorrencias,descoberto_em", "descoberto_em": f"gte.{desde}", "order": "descoberto_em.asc"},
+            limite=5000,
+        )
+    except httpx.HTTPStatusError:
+        return 0
+    linhas.sort(key=lambda n: (not n.get("destaque"), -int(n.get("nota") or 0), n.get("descoberto_em") or ""))
+    grupos: list[list[dict]] = []
+    for n in linhas:
+        for g in grupos:
+            if mesma_noticia(n, g[0]):
+                g.append(n)
+                break
+        else:
+            grupos.append([n])
+    juntadas = 0
+    for g in grupos:
+        if len(g) < 2:
+            continue
+        ficam, sobras = g[0], g[1:]
+        total = int(ficam.get("ocorrencias") or 1) + sum(int(x.get("ocorrencias") or 1) for x in sobras)
+        if not seco:
+            banco.atualizar("noticias", {"id": f"eq.{ficam['id']}"}, {"ocorrencias": total})
+            for x in sobras:
+                banco.apagar("noticias", {"id": f"eq.{x['id']}"})
+        juntadas += len(sobras)
+    if juntadas:
+        ex.info("Notícias repetidas juntadas: %d", juntadas)
+    ex.estat["atualidade_juntadas"] += juntadas
+    return juntadas
+
+
 def eh_governo(url: str, veiculo: str | None) -> bool:
     v = (veiculo or "").lower()
     return ".gov.br" in url or ".leg.br" in url or "gov.br" in v or v.startswith(("prefeitura", "governo", "ministério", "secretaria", "detran"))
@@ -281,9 +344,10 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
         return guardadas
     desde = (hoje - timedelta(days=21)).isoformat()
     recentes = banco.selecionar(
-        "noticias", {"select": "id,url_canonica,titulo_normalizado,ocorrencias", "descoberto_em": f"gte.{desde}"},
+        "noticias", {"select": "id,url_canonica,titulo,titulo_normalizado,resumo,ocorrencias", "descoberto_em": f"gte.{desde}"},
         limite=20000,
     )
+    unificar_repetidas(banco, ex, hoje, cfg.seco)
     vistos = {v["url_hash"] for v in banco.selecionar("vistos", {"select": "url_hash", "url_hash": "like.n:*"}, limite=200000)}
     por_url = {n["url_canonica"]: n for n in recentes}
 
@@ -333,11 +397,11 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
         veiculo = c.extra.get("veiculo")
         titulo = tirar_veiculo(c.titulo, veiculo)
         tn = normalizar_titulo(titulo)
-        igual = next((f for f in fila if f["canon"] == canon or titulos_parecidos(tn, f["tn"])), None)
+        igual = next((f for f in fila if f["canon"] == canon or mesma_noticia({"titulo": titulo, "resumo": c.texto}, {"titulo": f["titulo"], "resumo": f["texto"]})), None)
         if igual:
             igual["ocorrencias"] += 1  # mesma notícia em outro veículo: conta como sinal de importância
             continue
-        existente = next((n for n in recentes if titulos_parecidos(tn, n.get("titulo_normalizado", ""))), None)
+        existente = next((n for n in recentes if mesma_noticia({"titulo": titulo, "resumo": c.texto, "titulo_normalizado": tn}, n)), None)
         if existente:
             existente["ocorrencias"] = int(existente.get("ocorrencias") or 1) + 1
             if not cfg.seco:
@@ -401,6 +465,14 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
                 "consulta": item["consulta"],
                 "ocorrencias": item["ocorrencias"],
             }
+            repetida = next((n for n in recentes if mesma_noticia(nova, n)), None)
+            if repetida:
+                repetida["ocorrencias"] = int(repetida.get("ocorrencias") or 1) + 1
+                if not cfg.seco and repetida.get("id"):
+                    banco.atualizar("noticias", {"id": f"eq.{repetida['id']}"}, {"ocorrencias": repetida["ocorrencias"]})
+                novos_vistos.append({"url_hash": chave_vista(item["url"]), "url": item["url"], "resultado": "notícia repetida"})
+                ex.estat["atualidade_repetidas"] += 1
+                continue
             if not cfg.seco:
                 _inserir_noticia(banco, nova, ex)
             recentes.append(nova)

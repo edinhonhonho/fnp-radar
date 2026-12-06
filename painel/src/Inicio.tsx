@@ -55,7 +55,7 @@ export function Inicio(props: {
   irPara: (t: "triagem" | "sinais" | "atualidade") => void;
   irParaTriagem: (visao: Status) => void;
 }) {
-  const { itens, abertas, noticias, execucoes, aoAbrir, irPara, irParaTriagem } = props;
+  const { itens, abertas, noticias, execucoes, aoAbrir, irPara } = props;
   const ultima = execucoes[0];
 
   const { manchete, laterais, recentes } = useMemo(() => {
@@ -88,17 +88,6 @@ export function Inicio(props: {
     [itens],
   );
 
-  const numeros = useMemo(() => {
-    const dia = 86400000;
-    const abertasEdital = abertas.filter((o) => o.tipo !== "sinal");
-    return {
-      noticiasHoje: (noticias ?? []).filter((n) => Date.now() - quando(n) < dia).length,
-      fecham14: abertasEdital.filter((o) => { const d = diasAte(o.prazo); return d !== null && d >= 0 && d <= 14; }).length,
-      sinaisSemana: itens.filter((o) => o.tipo === "sinal" && o.status !== "descartado" && Date.now() - new Date(o.descoberto_em).getTime() < SEMANA).length,
-      semDecisao: abertasEdital.filter((o) => o.status === "novo").length,
-    };
-  }, [noticias, abertas, itens]);
-
   return (
     <div className="inicio">
       <header className="inicio-data">
@@ -107,13 +96,6 @@ export function Inicio(props: {
           {ultima ? <>Robô rodou {quandoFoi(ultima.iniciado_em)}. Próxima rodada {proximaExecucao()}.</> : "O robô ainda não rodou."}
         </p>
       </header>
-
-      <ul className="numeros" aria-label="Resumo do dia">
-        <li><button className="numero n-noticias" onClick={() => irPara("atualidade")}><strong>{numeros.noticiasHoje}</strong><span>{numeros.noticiasHoje === 1 ? "notícia nas últimas 24 horas" : "notícias nas últimas 24 horas"}</span></button></li>
-        <li><button className="numero n-prazos" onClick={() => irPara("triagem")}><strong>{numeros.fecham14}</strong><span>{numeros.fecham14 === 1 ? "edital ou prêmio fecha em até 14 dias" : "editais e prêmios fecham em até 14 dias"}</span></button></li>
-        <li><button className="numero n-sinais" onClick={() => irPara("sinais")}><strong>{numeros.sinaisSemana}</strong><span>{numeros.sinaisSemana === 1 ? "sinal de financiador nesta semana" : "sinais de financiadores nesta semana"}</span></button></li>
-        <li><button className="numero n-triagem" onClick={() => irParaTriagem("novo")}><strong>{numeros.semDecisao}</strong><span>{numeros.semDecisao === 1 ? "oportunidade sem decisão da equipe" : "oportunidades sem decisão da equipe"}</span></button></li>
-      </ul>
 
       {noticias && manchete ? (
         <section className="capa" aria-label="Destaques de notícias">
