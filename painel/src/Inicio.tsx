@@ -100,7 +100,7 @@ export function Inicio(props: {
       {noticias && manchete ? (
         <section className="capa" aria-label="Destaques de notícias">
           <article className={`manchete ${manchete.imagem ? "com-foto" : ""}`}>
-            <Foto src={manchete.imagem} className="manchete-foto" />
+            {manchete.imagem ? <Foto src={manchete.imagem} className="manchete-foto" /> : <div className="manchete-capa-vazia" aria-hidden />}
             <div className="manchete-texto">
               <Kicker n={manchete} />
               <h2><a href={manchete.url} target="_blank" rel="noopener noreferrer">{manchete.titulo}</a></h2>

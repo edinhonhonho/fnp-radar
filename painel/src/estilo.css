@@ -1089,3 +1089,13 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
 .radar-palco { gap: 0; border-radius: var(--raio-g); overflow: hidden; border: 1px solid var(--linha); background: var(--painel); margin-bottom: 40px; }
 .radar-palco .varredura { border-radius: 0; }
 .radar-palco .na-mira { border: 0; border-radius: 0; }
+
+/* manchete sem foto: faixa de cor da marca com a meia-lua, como nos cartões de prazo; sem borda lateral */
+.manchete:not(.com-foto) { border: 1px solid var(--linha); border-left-width: 1px; }
+.manchete-capa-vazia { position: relative; height: 96px; overflow: hidden; background: var(--gradiente-fnp); }
+.manchete-capa-vazia::after {
+  content: ""; position: absolute; right: 28px; bottom: -22px; width: 100px; height: 116px; background: #ffffff26;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M2 2h3.5a5 5 0 0 1 0 10H2' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M2 2h3.5a5 5 0 0 1 0 10H2' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.manchete { align-content: start; }
