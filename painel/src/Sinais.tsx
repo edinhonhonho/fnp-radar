@@ -66,7 +66,7 @@ export function Sinais({ itens, aoAbrir }: Props) {
           <h2>Não é sinal</h2>
           <ul>
             <li>Chamada com inscrição aberta: vai para <a href="#triagem">Oportunidades</a></li>
-            <li>Lei, obra, tarifa, dado de trânsito, ação de prefeitura ou governo: vai para <a href="#atualidade">Atualidade</a></li>
+            <li>Lei, obra, tarifa, dado de trânsito, ação de prefeitura ou governo: vai para <a href="#atualidade">Notícias</a></li>
           </ul>
         </div>
         <p>A pergunta que separa: a notícia é sobre alguém que vai pôr dinheiro em mobilidade? Se é, é sinal.</p>

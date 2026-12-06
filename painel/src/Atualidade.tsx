@@ -157,7 +157,7 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
     return (
       <div className="atualidade">
         <header className="pagina-cabeca">
-          <h1>Atualidade</h1>
+          <h1>Notícias</h1>
         </header>
         <div className="vazio">
           <p>
@@ -172,7 +172,7 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
   return (
     <div className="atualidade">
       <header className="pagina-cabeca">
-        <h1>Atualidade</h1>
+        <h1>Notícias</h1>
         <p className="lede">
           O que saiu sobre mobilidade urbana e segurança viária na imprensa, nos sites de governo e no Congresso, separado por esfera de
           governo. Atualiza todo dia às 7h17.

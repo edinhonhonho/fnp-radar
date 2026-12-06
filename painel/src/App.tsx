@@ -13,13 +13,13 @@ import { FILTROS_PADRAO, Triagem, type FiltrosTriagem } from "./Triagem";
 import type { Execucao, Membro, Noticia, Oportunidade } from "./tipos";
 
 type Tela = "inicio" | "triagem" | "sinais" | "atualidade" | "config";
-// Menu de cima: Oportunidades e Atualidade são os dois círculos; Sinais é a interseção
+// Menu de cima: Oportunidades e Notícias são os dois círculos; Sinais é a interseção
 // (notícia sobre quem vai pôr dinheiro em mobilidade, ainda sem inscrição).
 const SECOES: Array<{ id: Tela; rotulo: string; telas: Tela[]; parte: "inicio" | "esq" | "meio" | "dir"; dica: string }> = [
   { id: "inicio", rotulo: "Início", telas: ["inicio"], parte: "inicio", dica: "Um pouco de tudo: notícias, prazos e sinais" },
   { id: "triagem", rotulo: "Oportunidades", telas: ["triagem"], parte: "esq", dica: "Editais e prêmios com inscrição" },
   { id: "sinais", rotulo: "Sinais", telas: ["sinais"], parte: "meio", dica: "Entre as duas: notícias de financiadores que ainda não abriram inscrição" },
-  { id: "atualidade", rotulo: "Atualidade", telas: ["atualidade"], parte: "dir", dica: "Notícias, governo, leis e normas" },
+  { id: "atualidade", rotulo: "Notícias", telas: ["atualidade"], parte: "dir", dica: "Imprensa, governo, leis e normas" },
 ];
 
 function Venn({ parte }: { parte: "inicio" | "esq" | "meio" | "dir" }) {
@@ -52,7 +52,7 @@ const TELAS: Array<{ id: Tela; rotulo: string; tecla: string }> = [
   { id: "inicio", rotulo: "Início", tecla: "i" },
   { id: "triagem", rotulo: "Oportunidades", tecla: "o" },
   { id: "sinais", rotulo: "Sinais", tecla: "s" },
-  { id: "atualidade", rotulo: "Atualidade", tecla: "a" },
+  { id: "atualidade", rotulo: "Notícias", tecla: "a" },
   { id: "config", rotulo: "Configurações", tecla: "c" },
 ];
 

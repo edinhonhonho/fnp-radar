@@ -55,7 +55,7 @@ export function Inicio(props: {
   irPara: (t: "triagem" | "sinais" | "atualidade") => void;
   irParaTriagem: (visao: Status) => void;
 }) {
-  const { itens, abertas, noticias, execucoes, aoAbrir, irPara } = props;
+  const { itens, abertas, noticias, execucoes, aoAbrir, irPara, irParaTriagem } = props;
   const ultima = execucoes[0];
 
   const { manchete, laterais, recentes } = useMemo(() => {
@@ -88,6 +88,17 @@ export function Inicio(props: {
     [itens],
   );
 
+  const numeros = useMemo(() => {
+    const dia = 86400000;
+    const abertasEdital = abertas.filter((o) => o.tipo !== "sinal");
+    return {
+      noticiasHoje: (noticias ?? []).filter((n) => Date.now() - quando(n) < dia).length,
+      fecham14: abertasEdital.filter((o) => { const d = diasAte(o.prazo); return d !== null && d >= 0 && d <= 14; }).length,
+      sinaisSemana: itens.filter((o) => o.tipo === "sinal" && o.status !== "descartado" && Date.now() - new Date(o.descoberto_em).getTime() < SEMANA).length,
+      semDecisao: abertasEdital.filter((o) => o.status === "novo").length,
+    };
+  }, [noticias, abertas, itens]);
+
   return (
     <div className="inicio">
       <header className="inicio-data">
@@ -97,8 +108,15 @@ export function Inicio(props: {
         </p>
       </header>
 
+      <ul className="numeros" aria-label="Resumo do dia">
+        <li><button className="numero n-noticias" onClick={() => irPara("atualidade")}><strong>{numeros.noticiasHoje}</strong><span>{numeros.noticiasHoje === 1 ? "notícia nas últimas 24 horas" : "notícias nas últimas 24 horas"}</span></button></li>
+        <li><button className="numero n-prazos" onClick={() => irPara("triagem")}><strong>{numeros.fecham14}</strong><span>{numeros.fecham14 === 1 ? "edital ou prêmio fecha em até 14 dias" : "editais e prêmios fecham em até 14 dias"}</span></button></li>
+        <li><button className="numero n-sinais" onClick={() => irPara("sinais")}><strong>{numeros.sinaisSemana}</strong><span>{numeros.sinaisSemana === 1 ? "sinal de financiador nesta semana" : "sinais de financiadores nesta semana"}</span></button></li>
+        <li><button className="numero n-triagem" onClick={() => irParaTriagem("novo")}><strong>{numeros.semDecisao}</strong><span>{numeros.semDecisao === 1 ? "oportunidade sem decisão da equipe" : "oportunidades sem decisão da equipe"}</span></button></li>
+      </ul>
+
       {noticias && manchete ? (
-        <section className="capa" aria-label="Destaques de Atualidade">
+        <section className="capa" aria-label="Destaques de notícias">
           <article className={`manchete ${manchete.imagem ? "com-foto" : ""}`}>
             <Foto src={manchete.imagem} className="manchete-foto" />
             <div className="manchete-texto">
@@ -112,18 +130,18 @@ export function Inicio(props: {
               </p>
             </div>
           </article>
-          <div className="capa-lateral">
-            <h2 className="rotulo-secao">Também em destaque</h2>
+          <div className="capa-lateral painel-secao f-noticias">
+            <h2 className="rotulo-secao"><i aria-hidden />Também em destaque</h2>
             {laterais.map((n) => <Materia key={n.id} n={n} tamanho="p" />)}
           </div>
         </section>
       ) : (
-        <p className="vazio">{noticias === null ? "A seção Atualidade ainda não foi ativada neste banco." : "Nenhuma notícia recente. O robô traz as novas a cada rodada."}</p>
+        <p className="vazio">{noticias === null ? "A seção Notícias ainda não foi ativada neste banco." : "Nenhuma notícia recente. O robô traz as novas a cada rodada."}</p>
       )}
 
-      <section className="faixa" aria-labelledby="faixa-prazos">
+      <section className="faixa f-oportunidades" aria-labelledby="faixa-prazos">
         <header className="faixa-cabeca">
-          <h2 id="faixa-prazos">Editais e prêmios com prazo mais perto</h2>
+          <h2 id="faixa-prazos"><i aria-hidden />Editais e prêmios com prazo mais perto</h2>
           <button className="botao-texto" onClick={() => irPara("triagem")}>Ver em Oportunidades</button>
         </header>
         {prazos.length === 0 ? (
@@ -155,18 +173,18 @@ export function Inicio(props: {
       </section>
 
       <div className="duas-colunas">
-        <section aria-labelledby="faixa-recentes">
+        <section className="painel-secao f-noticias" aria-labelledby="faixa-recentes">
           <header className="faixa-cabeca">
-            <h2 id="faixa-recentes">Últimas notícias</h2>
-            <button className="botao-texto" onClick={() => irPara("atualidade")}>Ver todas em Atualidade</button>
+            <h2 id="faixa-recentes"><i aria-hidden />Últimas notícias</h2>
+            <button className="botao-texto" onClick={() => irPara("atualidade")}>Ver todas em Notícias</button>
           </header>
           {recentes.length === 0 ? <p className="vazio">Sem outras notícias nesta semana.</p> : (
             <div className="lista-materias">{recentes.map((n) => <Materia key={n.id} n={n} tamanho="p" />)}</div>
           )}
         </section>
-        <section aria-labelledby="faixa-sinais">
+        <section className="painel-secao f-sinais" aria-labelledby="faixa-sinais">
           <header className="faixa-cabeca">
-            <h2 id="faixa-sinais">Sinais de financiadores</h2>
+            <h2 id="faixa-sinais"><i aria-hidden />Sinais de financiadores</h2>
             <button className="botao-texto" onClick={() => irPara("sinais")}>Ver todos</button>
           </header>
           {sinais.length === 0 ? <p className="vazio">Nenhum sinal por enquanto.</p> : (
@@ -254,7 +272,7 @@ function Prazos(props: {
   return (
     <div className="radar">
       <header className="secao-cabeca">
-        <h2>Prazos no radar</h2>
+        <h2><i aria-hidden />Prazos no radar</h2>
         <p>
           {naLinha.length} editais e prêmios em aberto.
           {urgentes > 0 && <> <strong className="urgente">{urgentes === 1 ? "1 fecha" : `${urgentes} fecham`} em até 14 dias.</strong></>}

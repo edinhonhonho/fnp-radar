@@ -24,7 +24,7 @@ const GRUPOS: Array<{ nome: string; itens: Item[] }> = [
     ],
   },
   {
-    nome: "Atualidade",
+    nome: "Notícias",
     itens: [
       { id: "noticias-sites", rotulo: "Sites monitorados", texto: "Agências, jornais e sites de governo que o robô lê todo dia. Só entram as notícias que falam de mobilidade e trânsito." },
       { id: "noticias-buscas", rotulo: "Buscas diárias", texto: "Pesquisas no Google Notícias e nos projetos de lei da Câmara dos Deputados, repetidas todo dia." },
@@ -147,7 +147,7 @@ function ReguaAtualidade({ podeEditar, eu, aoErro, aoAviso }: ReguaProps) {
       setSalvo(texto);
       setPadrao(false);
       setMudanca({ em: new Date().toISOString(), por: eu });
-      aoAviso("Régua da Atualidade salva. Vale a partir da próxima rodada do robô.");
+      aoAviso("Régua das Notícias salva. Vale a partir da próxima rodada do robô.");
     } catch (e) {
       aoErro((e as Error).message);
     }
@@ -167,7 +167,7 @@ function ReguaAtualidade({ podeEditar, eu, aoErro, aoAviso }: ReguaProps) {
   return (
     <div className="regua">
       {padrao && <p className="sutil">Este é o texto padrão, que o robô já usa. Edite e salve para valer a versão da equipe.</p>}
-      <textarea rows={22} readOnly={!podeEditar} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Régua da Atualidade" />
+      <textarea rows={22} readOnly={!podeEditar} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Régua das Notícias" />
       <div className="acoes">
         {podeEditar && (
           <button className="botao" onClick={salvar} disabled={texto === salvo}>
