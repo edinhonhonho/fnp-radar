@@ -141,4 +141,4 @@ O radar atende a Gerência de Mobilidade Urbana e a Gerência de Meio Ambiente. 
 - O robô roda uma vez para cada gerência (`python -m radar` roda as duas; `--gerencia meio_ambiente` roda só uma).
 - Cada pessoa da equipe é vinculada a uma ou às duas gerências em Conta e equipe (só admins mudam). O e-mail diário de cada gerência vai só para quem está nela; quem está nas duas recebe os dois.
 - Para ativar: rode `supabase/imagens.sql` e depois `supabase/gerencias.sql` no SQL Editor. Sem o segundo, o robô segue só com mobilidade, como antes.
-- Um mesmo endereço de site só pode estar numa gerência (a lista de sites não repete endereços).
+- O mesmo endereço (site, notícia, oportunidade) pode existir nas duas gerências, cada uma com a sua cópia.
