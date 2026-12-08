@@ -34,6 +34,25 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
     }
   }
 
+  const [cidadeNova, setCidadeNova] = useState("");
+  const minhasCidades = euMembro?.cidades ?? [];
+  const semColunaCidades = !!euMembro && euMembro.cidades === undefined;
+  async function salvarCidades(lista: string[]) {
+    try {
+      await api.definirMinhasCidades(eu, lista);
+      aoMudar();
+    } catch (e) {
+      aoErro((e as Error).message);
+    }
+  }
+  function incluirCidade() {
+    const nome = cidadeNova.trim();
+    if (!nome) return;
+    setCidadeNova("");
+    if (minhasCidades.some((c) => c.toLowerCase() === nome.toLowerCase())) return;
+    void salvarCidades([...minhasCidades, nome]);
+  }
+
   async function alternarEmail(recebe: boolean) {
     try {
       await api.definirRecebeEmail(eu, recebe);
@@ -113,6 +132,36 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
               {semColunaEmail
                 ? "Um admin precisa rodar supabase/equipe.sql no Supabase para cada pessoa poder escolher."
                 : "Um e-mail por manhã de cada gerência ligada, só nos dias com novidade. Você pode receber os dois."}
+            </p>
+          </section>
+
+          <section className="conta-cidades">
+            <h3>Cidades de interesse</h3>
+            {minhasCidades.length > 0 && (
+              <ul className="cidades-lista">
+                {minhasCidades.map((c) => (
+                  <li key={c}>
+                    {c}
+                    <button type="button" aria-label={`Tirar ${c}`} onClick={() => salvarCidades(minhasCidades.filter((x) => x !== c))}>×</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form className="cidades-form" onSubmit={(e) => { e.preventDefault(); incluirCidade(); }}>
+              <input
+                value={cidadeNova}
+                onChange={(e) => setCidadeNova(e.target.value)}
+                placeholder="Ex.: Fortaleza ou Fortaleza, CE"
+                aria-label="Nova cidade de interesse"
+                maxLength={80}
+                disabled={!euMembro || semColunaCidades}
+              />
+              <button type="submit" disabled={!cidadeNova.trim() || !euMembro || semColunaCidades}>Incluir</button>
+            </form>
+            <p className="ajuda">
+              {semColunaCidades
+                ? "Um admin precisa rodar supabase/cidades.sql no Supabase para ligar esta opção."
+                : "Sempre que o robô achar uma notícia nova que cite uma dessas cidades, você recebe um e-mail com ela, mesmo que a nota seja baixa."}
             </p>
           </section>
 

@@ -8,7 +8,9 @@ from __future__ import annotations
 import html
 import logging
 import os
+import re
 import smtplib
+import unicodedata
 from datetime import date
 from email.message import EmailMessage
 
@@ -292,6 +294,81 @@ def escrever_resumo_actions(texto: str) -> None:
     if destino:
         with open(destino, "a", encoding="utf-8") as f:
             f.write(texto + "\n")
+
+
+# ---------------------------------------------------------------------------------------------- cidades de interesse
+
+def _sem_acento(t: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+
+
+def noticias_das_cidades(noticias: list[dict], cidades: list[str]) -> list[dict]:
+    """Notícias que citam alguma das cidades, sem diferenciar acento nem maiúscula. "Fortaleza, CE" também vale:
+    com a UF, só entram notícias que não digam ser de outro estado."""
+    achadas = []
+    alvos = []
+    for c in cidades:
+        nome, _, uf = (c or "").partition(",")
+        nome = _sem_acento(nome.strip())
+        if nome:
+            alvos.append((re.compile(r"(?<![a-z0-9])" + re.escape(nome) + r"(?![a-z0-9])"), uf.strip().upper()))
+    for n in noticias:
+        texto = _sem_acento(" ".join(str(n.get(k) or "") for k in ("titulo", "resumo", "municipio")))
+        for padrao, uf in alvos:
+            if padrao.search(texto) and (not uf or not n.get("uf") or str(n["uf"]).upper() == uf):
+                achadas.append(n)
+                break
+    return sorted(achadas, key=lambda n: -int(n.get("nota") or 0))
+
+
+def pessoas_com_cidades(cfg, banco) -> list[dict]:
+    """Quem escolheu cidades de interesse e não desligou o e-mail. Sem a coluna "cidades" (cidades.sql não rodado), ninguém."""
+    if cfg.resumo_para:
+        return []
+    try:
+        linhas = banco.selecionar("membros", {"select": "email,cidades,gerencias,recebe_email", "ativo": "is.true"})
+    except httpx.HTTPStatusError:
+        return []
+    return [
+        {"email": lin["email"], "cidades": lin["cidades"]}
+        for lin in linhas
+        if lin.get("email") and lin.get("cidades") and lin.get("recebe_email") is not False and lin.get("gerencias") != []
+    ]
+
+
+def html_cidades(noticias: list[dict], cidades: list[str], painel_url: str, hoje: date | None = None) -> str:
+    hoje = hoje or date.today()
+    base = painel_url.rstrip("/") if painel_url else ""
+    lista = ", ".join(cidades)
+    cartoes = []
+    for n in noticias:
+        lugar = " · ".join(x for x in [_lugar(n), n.get("veiculo") or ""] if x)
+        cartoes.append(_cartao(VERDE, f"""
+<div style="font:700 12px/1.4 {FONTE};color:{VERDE}">Notícia<span style="font-weight:400;color:{TEXTO_2}">{' · ' + html.escape(lugar) if lugar else ''}</span></div>
+<a href="{html.escape(n['url'])}" style="display:block;margin:5px 0 0;font:800 17px/1.35 {FONTE};color:{MARINHO};text-decoration:none">{html.escape(n['titulo'])}</a>
+<div style="font:400 14px/1.55 {FONTE};color:#33415c;margin:6px 0 0">{html.escape(n.get('resumo') or '')}</div>"""))
+    chamada = f"{len(noticias)} {'notícia nova cita' if len(noticias) == 1 else 'notícias novas citam'} as suas cidades."
+    botao = (f'<a href="{html.escape(base)}" style="display:inline-block;padding:12px 22px;border-radius:99px;background:{MARINHO};'
+             f'color:#ffffff;font:700 14px {FONTE};text-decoration:none">Abrir o radar</a>') if base else ""
+    return f"""<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="light"><title>Notícias das suas cidades</title>
+<style>@media (max-width:480px){{.px{{padding-left:16px!important;padding-right:16px!important}}.sem-cel{{display:none!important}}}}</style></head>
+<body style="margin:0;padding:0;background:{FUNDO}">
+<div style="display:none;max-height:0;overflow:hidden">{html.escape(chamada)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{FUNDO}"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;background:#ffffff;border-radius:12px">
+<tr><td class="px" style="padding:26px 32px 4px;border-bottom:1px solid {LINHA}">
+<div style="font:800 24px/1.3 {FONTE};color:{MARINHO}">{html.escape(chamada)}</div>
+<div style="font:400 14px/1.5 {FONTE};color:{TEXTO_2};padding:6px 0 22px">Suas cidades: {html.escape(lista)}</div></td></tr>
+{_secao("Notícias das suas cidades", f"{hoje.day} de {MESES[hoje.month - 1]}", "".join(cartoes))}
+<tr><td class="px" style="padding:30px 32px 30px">{botao}</td></tr>
+<tr><td class="px" style="padding:18px 32px 24px;background:{FUNDO};border-radius:0 0 12px 12px;border-top:1px solid {LINHA}">
+<p style="font:400 12px/1.55 {FONTE};color:{TEXTO_2};margin:0">Você recebe este aviso porque escolheu cidades de interesse. Para mudar a lista, abra o painel e clique na sua foto no canto de cima.</p></td></tr>
+</table></td></tr></table></body></html>"""
+
+
+def texto_cidades(noticias: list[dict]) -> str:
+    return "\n".join(f"- {n['titulo']}{' (' + _lugar(n) + ')' if _lugar(n) else ''}: {n['url']}" for n in noticias)
 
 
 # ---------------------------------------------------------------------------------------------- envio

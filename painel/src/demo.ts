@@ -173,8 +173,8 @@ const perfilMA: Perfil = {
 };
 
 const membros: Membro[] = [
-  { email: "edinho@fnp.org.br", nome: "Edinho", papel: "admin", recebe_email: true, gerencias: ["mobilidade"] },
-  { email: "ana@fnp.org.br", nome: "Ana", papel: "membro", ativo: true, recebe_email: true, gerencias: ["mobilidade", "meio_ambiente"] },
+  { email: "edinho@fnp.org.br", nome: "Edinho", papel: "admin", recebe_email: true, gerencias: ["mobilidade"], cidades: ["Fortaleza, CE"] },
+  { email: "ana@fnp.org.br", nome: "Ana", papel: "membro", ativo: true, recebe_email: true, gerencias: ["mobilidade", "meio_ambiente"], cidades: [] },
   { email: "caio@fnp.org.br", nome: "Caio", papel: "membro", ativo: true, recebe_email: false, gerencias: ["meio_ambiente"] },
   { email: "estagio@fnp.org.br", nome: null, papel: "membro", ativo: false },
 ];

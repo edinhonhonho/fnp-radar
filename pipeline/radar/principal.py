@@ -358,6 +358,24 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
                         ex.erro("E-mail diário não saiu: confira SMTP_USUARIO e SMTP_SENHA")
                 except Exception as e:  # noqa: BLE001
                     ex.erro("E-mail diário falhou: %s: %s", type(e).__name__, str(e)[:200])
+        # ------------------------------------------------------------------ cidades de interesse
+        if noticias_novas and not cfg.seco and cfg.smtp_usuario and cfg.smtp_senha:
+            try:
+                enviados = 0
+                for pessoa in resumo.pessoas_com_cidades(cfg, banco):
+                    achadas = resumo.noticias_das_cidades(noticias_novas, pessoa["cidades"])
+                    if not achadas:
+                        continue
+                    ok = resumo.enviar_email(
+                        cfg, [pessoa["email"]],
+                        f"{resumo.rotulo(gerencia)}: {len(achadas)} {'notícia cita' if len(achadas) == 1 else 'notícias citam'} as suas cidades",
+                        resumo.texto_cidades(achadas), resumo.html_cidades(achadas, pessoa["cidades"], cfg.painel_url, hoje), gerencia,
+                    )
+                    enviados += 1 if ok else 0
+                if enviados:
+                    ex.info("Aviso de cidades de interesse enviado para %d pessoas", enviados)
+            except Exception as e:  # noqa: BLE001
+                ex.erro("Aviso das cidades falhou: %s: %s", type(e).__name__, str(e)[:200])
         ex.info("Fim: %s", dict(ex.estat))
         status = "ok" if ex.erros == 0 else "parcial"
     except Exception as e:  # noqa: BLE001

@@ -89,6 +89,8 @@ export interface Membro {
   foto?: string | null;
   /** Gerências em que a pessoa está (define de quais e-mails recebe). Ausente enquanto gerencias.sql não rodar. */
   gerencias?: Gerencia[];
+  /** Cidades de interesse: notícias que citam alguma delas chegam por e-mail. Ausente enquanto cidades.sql não rodar. */
+  cidades?: string[];
 }
 
 export interface Execucao {

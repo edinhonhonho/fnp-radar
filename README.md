@@ -142,3 +142,10 @@ O radar atende a Gerência de Mobilidade Urbana e a Gerência de Meio Ambiente. 
 - Cada pessoa da equipe é vinculada a uma ou às duas gerências em Conta e equipe (só admins mudam). O e-mail diário de cada gerência vai só para quem está nela; quem está nas duas recebe os dois.
 - Para ativar: rode `supabase/imagens.sql` e depois `supabase/gerencias.sql` no SQL Editor. Sem o segundo, o robô segue só com mobilidade, como antes.
 - O mesmo endereço (site, notícia, oportunidade) pode existir nas duas gerências, cada uma com a sua cópia.
+
+
+## Cidades de interesse
+
+Rode `supabase/cidades.sql` no Supabase. Depois, cada pessoa escolhe suas cidades no menu da foto. Sempre que o robô
+achar uma notícia nova que cite uma delas (em qualquer gerência, mesmo com nota baixa), a pessoa recebe um e-mail só com
+essas notícias. "Fortaleza, CE" vale como cidade com UF; só "Fortaleza" vale para qualquer estado.

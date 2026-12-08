@@ -111,6 +111,10 @@ export const api = {
     if (!sb) return demo.atualizarMembro(eu, { gerencias });
     ok(await sb.rpc("definir_minhas_gerencias", { gerencias_novas: gerencias }));
   },
+  async definirMinhasCidades(eu: string, cidades: string[]): Promise<void> {
+    if (!sb) return demo.atualizarMembro(eu, { cidades });
+    ok(await sb.rpc("definir_minhas_cidades", { cidades_novas: cidades }));
+  },
   async atualizarMembro(email: string, valores: Partial<Membro>): Promise<void> {
     if (!sb) return demo.atualizarMembro(email, valores);
     ok(await sb.from("membros").update(valores).eq("email", email));

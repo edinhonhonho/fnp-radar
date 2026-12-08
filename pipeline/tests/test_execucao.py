@@ -491,3 +491,18 @@ def test_cada_gerencia_tem_seus_links_vistos_e_suas_palavras():
     finally:
         atualidade._GERENCIA = "mobilidade"
     assert atualidade._sobre_mobilidade("Novo corredor de ônibus abre em Curitiba")
+
+
+def test_noticias_das_cidades_ignoram_acento_e_respeitam_a_uf():
+    from radar import resumo
+
+    noticias = [
+        {"titulo": "Fortaleza amplia faixa de ônibus", "resumo": "", "uf": "CE", "nota": 3, "url": "u1"},
+        {"titulo": "Prefeitura de São Paulo muda tarifa", "resumo": "", "uf": "SP", "nota": 5, "url": "u2"},
+        {"titulo": "Mudança em Santa Fé", "resumo": "Em Santa Fé, NM", "uf": None, "nota": 2, "url": "u3"},
+        {"titulo": "Trânsito em Fortalezinha", "resumo": "", "uf": "MA", "nota": 4, "url": "u4"},
+    ]
+    assert [n["url"] for n in resumo.noticias_das_cidades(noticias, ["fortaleza", "Sao Paulo"])] == ["u2", "u1"]
+    assert resumo.noticias_das_cidades(noticias, ["Fortaleza, MA"]) == []
+    assert [n["url"] for n in resumo.noticias_das_cidades(noticias, ["Fortaleza, CE"])] == ["u1"]
+    assert resumo.noticias_das_cidades(noticias, []) == []

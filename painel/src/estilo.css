@@ -1142,3 +1142,15 @@ button.chip-g:hover { border-color: var(--marinho); color: var(--marinho); }
 .config-grupo .config-escopo { margin: -2px 0 6px; padding-left: 12px; font-size: var(--t-12); color: var(--texto-3); font-weight: 600; }
 .config-grupo.todas { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--linha); }
 .config-grupo.todas .config-escopo { color: var(--verde); }
+
+/* cidades de interesse no menu da conta */
+.conta-cidades { padding: 14px 20px 6px; border-top: 1px solid var(--linha); }
+.conta-cidades h3 { font-size: var(--t-14); font-weight: 800; margin: 0 0 8px; }
+.cidades-lista { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cidades-lista li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 99px; background: #e8eef7; font-size: var(--t-12); font-weight: 700; color: var(--marinho); }
+.cidades-lista button { width: 18px; height: 18px; border: 0; border-radius: 50%; background: none; color: var(--texto-2); font-size: 14px; line-height: 1; padding: 0; cursor: pointer; }
+.cidades-lista button:hover { background: #c3cddf; color: var(--marinho); }
+.cidades-form { display: flex; gap: 6px; }
+.cidades-form input { flex: 1; min-width: 0; border: 1px solid var(--linha-forte); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: var(--t-14); background: var(--painel); color: var(--texto); }
+.cidades-form button { border: 0; border-radius: 8px; padding: 0 12px; background: var(--marinho); color: #fff; font-weight: 700; font-size: var(--t-14); cursor: pointer; }
+.cidades-form button:disabled { opacity: .45; cursor: default; }
