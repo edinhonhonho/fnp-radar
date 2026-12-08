@@ -2,6 +2,10 @@
 -- Rode no SQL Editor do Supabase DEPOIS de gerencias.sql. Pode rodar de novo sem problema:
 -- nada que já existe é repetido. Depois de rodar, desligue ou apague em Configurações o que não servir.
 
+-- Garante as colunas de seção (criadas pelo atualidade.sql) caso o banco ainda não as tenha.
+alter table public.fontes add column if not exists secao text not null default 'oportunidades';
+alter table public.buscas add column if not exists secao text not null default 'oportunidades';
+
 -- ---------------------------------------------------------------------------- sites (todos conferidos em dezembro de 2026)
 insert into public.fontes (nome, url, tipo, secao, gerencia, financiador, ativo, observacao, criado_por)
 select v.nome, v.url, 'pagina', 'oportunidades', v.gerencia, v.financiador, true, v.observacao, 'sugestao'

@@ -213,9 +213,77 @@ def imagem_valida(url: str | None, base: str | None = None) -> str | None:
     return url
 
 
+def _id_google_news(url: str) -> str | None:
+    from urllib.parse import urlparse
+
+    p = urlparse(url)
+    if p.netloc != "news.google.com":
+        return None
+    partes = [x for x in p.path.split("/") if x]
+    if len(partes) >= 2 and partes[-2] == "articles":
+        return partes[-1]
+    return None
+
+
+def decodificar_google_news(artigo_id: str) -> str | None:
+    """Links antigos do Google Notícias trazem o endereço da matéria dentro do próprio código (base64)."""
+    import base64
+
+    try:
+        bruto = base64.urlsafe_b64decode(artigo_id + "=" * (-len(artigo_id) % 4))
+        if bruto.startswith(b"\x08\x13\x22"):
+            bruto = bruto[3:]
+        if bruto.endswith(b"\xd2\x01\x00"):
+            bruto = bruto[:-3]
+        tamanho = bruto[0]
+        corpo = bruto[2:tamanho + 1] if tamanho >= 0x80 else bruto[1:tamanho + 1]
+        texto = corpo.decode("utf-8")
+        return texto if texto.startswith("http") else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def resolver_google_news(cliente: httpx.Client, url: str) -> str | None:
+    """Endereço real da matéria por trás de um link do Google Notícias, ou None se não der."""
+    artigo_id = _id_google_news(url)
+    if not artigo_id:
+        return None
+    direto = decodificar_google_news(artigo_id)
+    if direto:
+        return direto
+    # Links novos: o Google pede o endereço de volta por uma chamada interna.
+    try:
+        import json
+        import re
+
+        pagina = cliente.get(f"https://news.google.com/rss/articles/{artigo_id}", timeout=20)
+        sg = re.search(r'data-n-a-sg="([^"]+)"', pagina.text)
+        ts = re.search(r'data-n-a-ts="([^"]+)"', pagina.text)
+        if not (sg and ts):
+            return None
+        carga = ["garturlreq", [["X", "X", ["X", "X"], None, None, 1, 1, "US:en", None, 1, None, None, None, None, None, 0, 1],
+                                "X", "X", 1, [1, 1, 1], 1, 1, None, 0, 0, None, 0], artigo_id, int(ts.group(1)), sg.group(1)]
+        req = json.dumps([[["Fbv4je", json.dumps(carga), None, "generic"]]])
+        r = cliente.post(
+            "https://news.google.com/_/DotsSplashUi/data/batchexecute",
+            data={"f.req": req}, headers={"content-type": "application/x-www-form-urlencoded;charset=UTF-8"}, timeout=20,
+        )
+        bloco = r.text.split("\n\n", 1)[1]
+        achado = json.loads(json.loads(bloco)[0][2])[1]
+        return achado if isinstance(achado, str) and achado.startswith("http") else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def imagem_da_pagina(cliente: httpx.Client, url: str, resposta: httpx.Response | None = None) -> str | None:
     """Foto de capa de uma página (og:image ou twitter:image). Nunca levanta erro: sem imagem, devolve None.
-    Se a página já foi baixada, passe `resposta` para não baixar de novo."""
+    Se a página já foi baixada, passe `resposta` para não baixar de novo. Links do Google Notícias são
+    traduzidos para o endereço real da matéria antes."""
+    if url and "news.google.com" in url:
+        real = resolver_google_news(cliente, url)
+        if not real:
+            return None
+        url, resposta = real, None
     if not url or any(t in url for t in _SEM_IMAGEM):
         return None
     try:

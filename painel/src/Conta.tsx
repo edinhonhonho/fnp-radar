@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { inicial, gerenciasDe } from "./Equipe";
-import { CURTO_GERENCIA, NOME_GERENCIA, type Gerencia, type Membro } from "./tipos";
+import { GERENCIAS, NOME_GERENCIA, type Gerencia, type Membro } from "./tipos";
 
 interface Props {
   eu: string;
@@ -25,6 +25,16 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
   const todosAtivos = membros.filter((m) => m.ativo !== false).length;
   const minhasGerencias = euMembro ? gerenciasDe(euMembro) : [gerenciaAtiva];
   const semColunaEmail = !!euMembro && euMembro.recebe_email === undefined;
+
+  async function alternarGerencia(g: Gerencia, liga: boolean) {
+    const novas = GERENCIAS.filter((x) => (x === g ? liga : minhasGerencias.includes(x)));
+    try {
+      await api.definirMinhasGerencias(eu, novas);
+      aoMudar();
+    } catch (e) {
+      aoErro((e as Error).message);
+    }
+  }
 
   async function alternarEmail(recebe: boolean) {
     try {
@@ -81,32 +91,34 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
           </header>
 
           <section className="conta-email">
-            <label className="interruptor">
-              <input
-                type="checkbox"
-                checked={euMembro?.recebe_email !== false}
-                disabled={!euMembro || semColunaEmail}
-                onChange={(e) => alternarEmail(e.target.checked)}
-              />
-              <span className="interruptor-trilho" aria-hidden />
-              <span>Receber o e-mail diário</span>
-            </label>
+            {semColunaGerencias ? (
+              <label className="interruptor">
+                <input type="checkbox" checked={euMembro?.recebe_email !== false} disabled={!euMembro || semColunaEmail} onChange={(e) => alternarEmail(e.target.checked)} />
+                <span className="interruptor-trilho" aria-hidden />
+                <span>Receber o e-mail diário</span>
+              </label>
+            ) : (
+              GERENCIAS.map((g) => (
+                <label key={g} className="interruptor">
+                  <input
+                    type="checkbox"
+                    checked={minhasGerencias.includes(g) && euMembro?.recebe_email !== false}
+                    disabled={!euMembro}
+                    onChange={(e) => alternarGerencia(g, e.target.checked)}
+                  />
+                  <span className="interruptor-trilho" aria-hidden />
+                  <span>E-mail diário de {NOME_GERENCIA[g].toLowerCase()}</span>
+                </label>
+              ))
+            )}
             <p className="ajuda">
               {semColunaEmail
                 ? "Um admin precisa rodar supabase/equipe.sql no Supabase para cada pessoa poder escolher."
-                : semColunaGerencias
-                  ? "Um e-mail por manhã, só nos dias com novidade."
-                  : minhasGerencias.length > 1
-                    ? "Você está nas duas gerências e recebe dois e-mails por manhã, um de cada, só nos dias com novidade."
-                    : `Um e-mail por manhã da gerência de ${NOME_GERENCIA[minhasGerencias[0]].toLowerCase()}, só nos dias com novidade.`}
+                : "Um e-mail por manhã de cada gerência ligada, só nos dias com novidade. Você pode receber os dois."}
             </p>
           </section>
 
           <section className="conta-equipe">
-            <p className="conta-gerencias-minhas">
-              Suas gerências:{" "}
-              {minhasGerencias.map((g) => <span key={g} className={`chip-g g-${g} ligado fixo`}>{CURTO_GERENCIA[g]}</span>)}
-            </p>
             <button className="botao-texto" onClick={() => { setAberto(false); irParaEquipe(); }}>Ver a equipe, {todosAtivos} pessoas</button>
           </section>
 

@@ -96,7 +96,17 @@ where not exists (
   select 1 from public.buscas b where b.consulta = v.consulta and b.motor = v.motor and b.secao = v.secao and b.gerencia = 'meio_ambiente'
 );
 
--- ---------------------------------------------------------------------------- admins escolhem as gerências de cada pessoa
--- (a política "admins editam membros" já vale para a coluna nova)
+-- ---------------------------------------------------------------------------- cada pessoa escolhe os e-mails que recebe
+-- A coluna "gerencias" diz de quais gerências a pessoa recebe o e-mail diário (lista vazia: nenhum).
+-- Como membros comuns não editam a tabela, esta função deixa cada pessoa mudar só a própria lista.
+create or replace function public.definir_minhas_gerencias(gerencias_novas text[]) returns void
+language sql security definer set search_path = public as $$
+  update public.membros
+     set gerencias = array(select g from unnest(gerencias_novas) g where g in ('mobilidade', 'meio_ambiente')),
+         recebe_email = true
+   where lower(email) = public.email_atual();
+$$;
+revoke execute on function public.definir_minhas_gerencias(text[]) from public, anon;
+grant execute on function public.definir_minhas_gerencias(text[]) to authenticated;
 
 notify pgrst, 'reload schema';

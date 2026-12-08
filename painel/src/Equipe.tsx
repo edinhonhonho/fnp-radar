@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "./api";
-import { CURTO_GERENCIA, GERENCIAS, NOME_GERENCIA, type Gerencia, type Membro } from "./tipos";
+import { CURTO_GERENCIA, GERENCIAS, type Gerencia, type Membro } from "./tipos";
 
 export function inicial(m: { nome?: string | null; email: string }) {
   return (m.nome || m.email).slice(0, 1).toUpperCase();
@@ -15,7 +15,7 @@ export function Rosto({ url, texto }: { url?: string | null; texto: string }) {
   return <span className="avatar" aria-hidden>{texto}</span>;
 }
 
-export const gerenciasDe = (m: Membro): Gerencia[] => (m.gerencias && m.gerencias.length ? m.gerencias : ["mobilidade"]);
+export const gerenciasDe = (m: Membro): Gerencia[] => m.gerencias ?? ["mobilidade"];
 
 interface Props {
   eu: string;
@@ -43,38 +43,12 @@ export function Equipe({ eu, foto, membros, aoMudar, aoErro }: Props) {
     }
   }
 
-  // Liga ou desliga uma gerência da pessoa; sempre sobra pelo menos uma.
-  function alternarGerencia(m: Membro, g: Gerencia) {
-    const atuais = gerenciasDe(m);
-    const novas = atuais.includes(g) ? atuais.filter((x) => x !== g) : GERENCIAS.filter((x) => atuais.includes(x) || x === g);
-    if (novas.length === 0) return;
-    mudar(m, { gerencias: novas });
-  }
-
   function gerenciasDaLinha(m: Membro) {
     if (semColunaGerencias) return null;
     const suas = gerenciasDe(m);
-    if (souAdmin && m.ativo !== false) {
-      return (
-        <span className="conta-gerencias" role="group" aria-label={`Gerências de ${m.email}`}>
-          {GERENCIAS.map((g) => (
-            <button
-              key={g}
-              type="button"
-              className={`chip-g g-${g} ${suas.includes(g) ? "ligado" : ""}`}
-              aria-pressed={suas.includes(g)}
-              title={suas.includes(g) && suas.length === 1 ? "Precisa ficar em pelo menos uma gerência" : `${suas.includes(g) ? "Tirar de" : "Colocar em"} ${NOME_GERENCIA[g]}`}
-              onClick={() => alternarGerencia(m, g)}
-            >
-              {CURTO_GERENCIA[g]}
-            </button>
-          ))}
-        </span>
-      );
-    }
     return (
-      <span className="conta-gerencias">
-        {suas.map((g) => <span key={g} className={`chip-g g-${g} ligado fixo`}>{CURTO_GERENCIA[g]}</span>)}
+      <span className="conta-gerencias" title="E-mails diários que a pessoa escolheu receber">
+        {suas.length === 0 ? <span className="chip-g">Sem e-mail</span> : suas.map((g) => <span key={g} className={`chip-g g-${g} ligado fixo`}>{CURTO_GERENCIA[g]}</span>)}
       </span>
     );
   }
@@ -114,7 +88,7 @@ export function Equipe({ eu, foto, membros, aoMudar, aoErro }: Props) {
 
   return (
     <div className="equipe">
-      {!souAdmin && <p className="so-leitura">Você pode ver a equipe. Só admins mudam gerências, papéis e acessos.</p>}
+      {!souAdmin && <p className="so-leitura">Você pode ver a equipe. Só admins mudam papéis e acessos.</p>}
       {!semColunaGerencias && (
         <div className="conta-filtro" role="tablist" aria-label="Filtrar equipe por gerência">
           {(["todas", ...GERENCIAS] as const).map((g) => (
@@ -125,7 +99,6 @@ export function Equipe({ eu, foto, membros, aoMudar, aoErro }: Props) {
           ))}
         </div>
       )}
-      {semColunaGerencias && souAdmin && <p className="ajuda">Rode supabase/gerencias.sql no Supabase para vincular cada pessoa a uma gerência.</p>}
       <ul className="conta-lista equipe-lista">{ativos.map(linha)}</ul>
       {bloqueados.length > 0 && (
         <details className="conta-bloqueados">
@@ -134,8 +107,8 @@ export function Equipe({ eu, foto, membros, aoMudar, aoErro }: Props) {
         </details>
       )}
       <p className="ajuda">
-        Quem entra com conta Google @fnp.org.br começa na gerência de mobilidade. O e-mail diário de cada gerência vai só para quem está
-        nela e não desligou o recebimento; quem está nas duas recebe os dois.
+        As etiquetas mostram de quais gerências cada pessoa recebe o e-mail diário. Cada um escolhe os seus no menu da foto; quem entra
+        começa recebendo o de mobilidade.
       </p>
     </div>
   );

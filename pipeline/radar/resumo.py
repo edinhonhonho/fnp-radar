@@ -314,8 +314,8 @@ def destinatarios(cfg, banco, gerencia: str = "mobilidade") -> tuple[list[str], 
     for lin in linhas:
         if not lin.get("email") or lin.get("recebe_email") is False:
             continue
-        # Sem a coluna "gerencias" (ou vazia), a pessoa conta como da gerência de mobilidade.
-        suas = lin.get("gerencias") or ["mobilidade"]
+        # Sem a coluna "gerencias", a pessoa conta como da gerência de mobilidade. Lista vazia: não quer nenhum e-mail.
+        suas = lin["gerencias"] if lin.get("gerencias") is not None else ["mobilidade"]
         if gerencia in suas:
             para.add(lin["email"])
     return sorted(para), f"membros da gerência de {NOMES.get(gerencia, gerencia).lower()}"

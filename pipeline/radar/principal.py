@@ -65,7 +65,7 @@ def chave_vista(url: str) -> str:
 _GERENCIA_ATUAL = ["mobilidade"]
 
 
-def completar_imagens(cfg: Config, banco: Banco, cliente: httpx.Client, ex, limite: int = 30) -> int:
+def completar_imagens(cfg: Config, banco: Banco, cliente: httpx.Client, ex, limite: int = 40) -> int:
     """Pega a foto de capa dos achados recentes que ainda não têm (os de antes desta função existir).
     Quem não tem foto na página fica com texto vazio, para não tentar de novo todo dia."""
     feitas = 0
@@ -76,7 +76,13 @@ def completar_imagens(cfg: Config, banco: Banco, cliente: httpx.Client, ex, limi
         except httpx.HTTPStatusError:
             ex.info("Imagens: coluna imagem não existe em %s; rode supabase/imagens.sql.", tabela)
             continue
-        for linha in sem[:limite]:
+        # Links do Google Notícias que antes ficaram sem foto (o endereço real não era resolvido) ganham outra chance.
+        if tabela == "noticias":
+            try:
+                sem += banco.selecionar(tabela, {"select": "id,url", "imagem": "eq.", "url": "like.*news.google.com*", "order": "descoberto_em.desc", **filtro}, limite=limite)
+            except httpx.HTTPStatusError:
+                pass
+        for linha in sem[:limite * 2]:
             achada = imagem_da_pagina(cliente, linha["url"]) or ""
             if not cfg.seco:
                 banco.atualizar(tabela, {"id": f"eq.{linha['id']}"}, {"imagem": achada})
