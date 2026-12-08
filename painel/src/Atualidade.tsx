@@ -72,7 +72,7 @@ interface Filtros {
   ordem: "prioridade" | "recentes";
 }
 
-const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", tema: "", dias: 30, destaques: false, ordem: "prioridade" };
+const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", tema: "", dias: 7, destaques: false, ordem: "prioridade" };
 
 export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props) {
   const [f, setF] = useState<Filtros>(PADRAO);

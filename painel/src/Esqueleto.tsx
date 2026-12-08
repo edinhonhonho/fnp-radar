@@ -89,14 +89,14 @@ export function EsqueletoTabela({ linhas: n = 5 }: { linhas?: number }) {
 }
 
 /** Um card pontilhado para quando não há nada: mostra o formato do que viria e diz o que está acontecendo. */
-export function VitrineVazia({ titulo, texto }: { titulo: string; texto: string }) {
+export function VitrineVazia({ titulo, texto }: { titulo: string; texto?: string }) {
   return (
     <div className="vitrine-vazia">
       <div className="esq-cartao">
         <i className="esq esq-bloco" aria-hidden style={{ aspectRatio: "16 / 6" }} />
         <div className="vitrine-vazia-texto">
           <h3>{titulo}</h3>
-          <p>{texto}</p>
+          {texto && <p>{texto}</p>}
         </div>
       </div>
     </div>

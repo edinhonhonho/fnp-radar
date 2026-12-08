@@ -66,11 +66,9 @@ export function Inicio(props: {
     const ordem = [...base].sort(
       (a, b) => Number(b.destaque) - Number(a.destaque) || b.nota - a.nota || b.ocorrencias - a.ocorrencias || quando(b) - quando(a),
     );
-    // Manchete e destaques laterais só saem de notícias com foto; sem nenhuma foto, cai para as mais importantes.
-    const comFoto = ordem.filter((n) => n.imagem);
-    const vitrine = comFoto.length > 0 ? comFoto : ordem;
-    const primeira = vitrine[0];
-    const laterais = vitrine.slice(1, 5);
+    // A manchete prefere uma notícia com foto; os 4 laterais seguem a ordem de destaque, com ou sem foto.
+    const primeira = ordem.find((n) => n.imagem) ?? ordem[0];
+    const laterais = ordem.filter((n) => n !== primeira).slice(0, 4);
     const resto = ordem.filter((n) => n !== primeira && !laterais.includes(n));
     const recentes = [...resto].sort((a, b) => quando(b) - quando(a)).slice(0, 8);
     return { manchete: primeira, laterais, recentes };
@@ -129,7 +127,7 @@ export function Inicio(props: {
           <h2 id="faixa-prazos"><i aria-hidden />Editais e prêmios com prazo mais perto</h2>
         </header>
         {prazos.length === 0 ? (
-          <VitrineVazia titulo="Nenhum edital ou prêmio aberto agora" texto="Quando o robô achar uma chamada com prazo, ela aparece aqui, ordenada pelo que fecha primeiro." />
+          <VitrineVazia titulo="Nenhum edital ou prêmio aberto agora" />
         ) : (
           <ol className="vitrine">
             {prazos.map(({ o, d }) => (
