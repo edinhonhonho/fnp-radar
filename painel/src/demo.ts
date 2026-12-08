@@ -221,6 +221,7 @@ export const demo = {
   },
   removerBusca(id: number) { buscas.splice(buscas.findIndex((x) => x.id === id), 1); },
   salvarPerfil(p: Partial<Perfil>, g?: string) { Object.assign(g === "meio_ambiente" ? perfilMA : perfil, p, { atualizado_em: new Date().toISOString() }); },
+  incluirMembro(m: Membro) { membros.push(m); },
   atualizarMembro(email: string, valores: Partial<Membro>) {
     const e = membros.find((x) => x.email === email);
     if (e) Object.assign(e, valores);

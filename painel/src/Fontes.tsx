@@ -1,6 +1,8 @@
 import { EsqueletoTabela } from "./Esqueleto";
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, gerenciaDaVez } from "./api";
+import { SUGESTOES_BUSCAS, SUGESTOES_FONTES } from "./sugestoes";
+import { NOME_GERENCIA } from "./tipos";
 import { dominio, quandoFoi } from "./formato";
 import type { Busca, Fonte, Perfil, Secao } from "./tipos";
 
@@ -150,11 +152,41 @@ export function Fontes({ aba, secao = "oportunidades", podeEditar, eu, aoErro, a
     }
   }
 
+  const gerAtual = gerenciaDaVez();
+  const sugFontes = SUGESTOES_FONTES.filter((s) => s.gerencia === gerAtual && s.secao === secao && !fontes.some((x) => x.url === s.url));
+  const sugBuscas = SUGESTOES_BUSCAS.filter((s) => s.gerencia === gerAtual && s.secao === secao && !buscas.some((x) => x.consulta === s.consulta && x.motor === s.motor));
+  const pendentes = aba === "paginas" ? sugFontes.length : aba === "buscas" ? sugBuscas.length : 0;
+  const [trazendo, setTrazendo] = useState(false);
+  async function trazerSugestoes() {
+    setTrazendo(true);
+    try {
+      const n = await api.adicionarSugestoes(secao, eu);
+      aoAviso(n === 1 ? "1 sugestão adicionada." : `${n} sugestões adicionadas.`);
+      await carregar();
+    } catch (e) {
+      aoErro((e as Error).message);
+    } finally {
+      setTrazendo(false);
+    }
+  }
   const ativas = fontes.filter((f) => f.ativo);
   const falhas = ativas.filter((f) => f.falhas_seguidas > 0).sort((a, b) => b.falhas_seguidas - a.falhas_seguidas);
 
   return (
     <div className="fontes">
+      {podeEditar && carregou && pendentes > 0 && (
+        <aside className="sugestoes">
+          <div>
+            <strong>{pendentes === 1 ? "1 sugestão" : `${pendentes} sugestões`} para {NOME_GERENCIA[gerAtual]}</strong>
+            <p>
+              {aba === "paginas"
+                ? "Sites de financiadores que costumam abrir chamadas nessa área. Depois de adicionar, pause ou remova o que não servir."
+                : "Pesquisas prontas para essa área. Depois de adicionar, pause ou remova o que não servir."}
+            </p>
+          </div>
+          <button className="botao" onClick={trazerSugestoes} disabled={trazendo}>{trazendo ? "Adicionando…" : "Adicionar sugestões"}</button>
+        </aside>
+      )}
       {falhas.length > 0 && aba === "paginas" && (
         <section className="aviso-falhas" aria-labelledby="falhas-titulo">
           <h2 id="falhas-titulo">
@@ -235,7 +267,7 @@ export function Fontes({ aba, secao = "oportunidades", podeEditar, eu, aoErro, a
             )}
             <p className="ajuda">
               {noticias
-                ? "Dica: prefira o feed RSS do veículo (em sites WordPress, costuma ser o endereço do site seguido de /feed/). Em páginas de notícias, o robô compara os links de hoje com os de ontem e fica só com os títulos que falam de mobilidade e trânsito."
+                ? "Dica: prefira o feed RSS do veículo (em sites WordPress, costuma ser o endereço do site seguido de /feed/). Em páginas de notícias, o robô compara os links de hoje com os de ontem e fica só com os títulos que falam de " + (gerAtual === "meio_ambiente" ? "meio ambiente e clima." : "mobilidade e trânsito.")
                 : "Dica: prefira a página de “chamadas”, “oportunidades” ou “notícias” do financiador. Para qualquer assunto, crie um Alerta do Google com entrega por “Feed RSS” e cole o link aqui como Feed RSS."}
             </p>
           </form>

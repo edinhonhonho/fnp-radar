@@ -1180,3 +1180,13 @@ button.chip-g:hover { border-color: var(--marinho); color: var(--marinho); }
 .arquivo > .lede { margin: 0 0 24px; }
 .regua > .sutil { margin: 0 0 12px; }
 @media (max-width: 900px) { .capa { grid-template-columns: minmax(0, 1fr); } }
+
+.sugestoes { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 24px; padding: 16px 20px; border-radius: var(--raio-g); background: color-mix(in srgb, var(--acento, var(--amarelo)) 12%, #fff); border: 1px solid color-mix(in srgb, var(--acento, var(--amarelo)) 35%, #fff); }
+.sugestoes strong { font-weight: 800; }
+.sugestoes p { margin: 2px 0 0; color: var(--texto-2); font-size: var(--t-14); max-width: 60ch; }
+.sugestoes .botao { flex: none; }
+@media (max-width: 640px) { .sugestoes { flex-direction: column; align-items: flex-start; } }
+.membros-novo { max-width: 720px; margin-bottom: 24px; }
+.membros-novo h3 { font-size: var(--t-16); font-weight: 800; margin: 0 0 12px; }
+.membros-novo-campos { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto; gap: 14px; align-items: end; }
+@media (max-width: 640px) { .membros-novo-campos { grid-template-columns: 1fr; } }

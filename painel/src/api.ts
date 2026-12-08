@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { demo } from "./demo";
-import type { Busca, Gerencia, Execucao, Fonte, Historico, Membro, Noticia, Oportunidade, Perfil } from "./tipos";
+import { SUGESTOES_BUSCAS, SUGESTOES_FONTES } from "./sugestoes";
+import type { Busca, Gerencia, Execucao, Fonte, Historico, Membro, Noticia, Oportunidade, Perfil, Secao } from "./tipos";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const chave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -27,6 +28,7 @@ let gerenciaAtual: Gerencia = "mobilidade";
 export function definirGerencia(g: Gerencia) {
   gerenciaAtual = g;
 }
+export const gerenciaDaVez = () => gerenciaAtual;
 const daAtual = (x: { gerencia?: Gerencia | null }) => (x.gerencia ?? "mobilidade") === gerenciaAtual;
 /** Sem a coluna gerencia no banco (gerencias.sql não rodou), tudo é de mobilidade e nada é filtrado ou gravado. */
 let bancoTemGerencia = true;
@@ -66,6 +68,20 @@ export const api = {
     const { id, ...resto } = f;
     if (id) ok(await sb.from("fontes").update(resto).eq("id", id));
     else ok(await sb.from("fontes").insert(bancoTemGerencia ? { ...resto, gerencia: gerenciaAtual } : resto));
+  },
+  /** Traz as sugestões de sites e buscas da seção para a gerência atual. O que já existe não se repete. */
+  async adicionarSugestoes(secao: Secao, autor: string): Promise<number> {
+    const fontes = (await api.fontes()).filter((f) => (f.secao ?? "oportunidades") === secao);
+    const buscas = (await api.buscas()).filter((b) => (b.secao ?? "oportunidades") === secao);
+    const novasFontes = SUGESTOES_FONTES.filter((s) => s.gerencia === gerenciaAtual && s.secao === secao && !fontes.some((f) => f.url === s.url));
+    const novasBuscas = SUGESTOES_BUSCAS.filter((s) => s.gerencia === gerenciaAtual && s.secao === secao && !buscas.some((b) => b.consulta === s.consulta && b.motor === s.motor));
+    for (const s of novasFontes) {
+      await api.salvarFonte({ nome: s.nome, url: s.url, tipo: s.tipo, financiador: s.financiador ?? null, observacao: s.observacao, criado_por: autor, ...(secao === "atualidade" ? { secao } : {}) });
+    }
+    for (const s of novasBuscas) {
+      await api.salvarBusca({ consulta: s.consulta, motor: s.motor, idioma: s.idioma, criado_por: autor, ...(secao === "atualidade" ? { secao } : {}) });
+    }
+    return novasFontes.length + novasBuscas.length;
   },
   async removerFonte(id: number): Promise<void> {
     if (!sb) return demo.removerFonte(id);
@@ -114,6 +130,12 @@ export const api = {
   async definirMinhasCidades(eu: string, cidades: string[]): Promise<void> {
     if (!sb) return demo.atualizarMembro(eu, { cidades });
     ok(await sb.rpc("definir_minhas_cidades", { cidades_novas: cidades }));
+  },
+  async incluirMembro(email: string, papel: Membro["papel"]): Promise<void> {
+    const limpo = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpo)) throw new Error("Esse e-mail não parece válido.");
+    if (!sb) return demo.incluirMembro({ email: limpo, nome: null, papel, ativo: true, recebe_email: true, gerencias: ["mobilidade"], cidades: [] });
+    ok(await sb.from("membros").upsert({ email: limpo, papel, ativo: true }, { onConflict: "email" }));
   },
   async atualizarMembro(email: string, valores: Partial<Membro>): Promise<void> {
     if (!sb) return demo.atualizarMembro(email, valores);
