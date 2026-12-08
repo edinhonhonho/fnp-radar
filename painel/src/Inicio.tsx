@@ -65,11 +65,13 @@ export function Inicio(props: {
     const ordem = [...base].sort(
       (a, b) => Number(b.destaque) - Number(a.destaque) || b.nota - a.nota || b.ocorrencias - a.ocorrencias || quando(b) - quando(a),
     );
-    // A manchete é a notícia mais importante; se uma das três primeiras tem foto, ela leva a capa.
-    const primeira = ordem.slice(0, 3).find((n) => n.imagem) ?? ordem[0];
-    const resto = ordem.filter((n) => n !== primeira);
-    const laterais = resto.slice(0, 4);
-    const recentes = [...resto.slice(4)].sort((a, b) => quando(b) - quando(a)).slice(0, 8);
+    // Manchete e destaques laterais só saem de notícias com foto; sem nenhuma foto, cai para as mais importantes.
+    const comFoto = ordem.filter((n) => n.imagem);
+    const vitrine = comFoto.length > 0 ? comFoto : ordem;
+    const primeira = vitrine[0];
+    const laterais = vitrine.slice(1, 5);
+    const resto = ordem.filter((n) => n !== primeira && !laterais.includes(n));
+    const recentes = [...resto].sort((a, b) => quando(b) - quando(a)).slice(0, 8);
     return { manchete: primeira, laterais, recentes };
   }, [noticias]);
 
