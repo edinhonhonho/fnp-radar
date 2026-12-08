@@ -1,3 +1,4 @@
+import { EsqueletoTabela } from "./Esqueleto";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { mesCurto, quandoFoi } from "./formato";
@@ -21,10 +22,11 @@ const ROTULO_EST: Record<string, string> = {
 
 export function Arquivo({ parte, itens, aoErro }: Props) {
   const [execucoes, setExecucoes] = useState<Execucao[]>([]);
+  const [execCarregou, setExecCarregou] = useState(false);
   const [aberta, setAberta] = useState<number | null>(null);
 
   useEffect(() => {
-    api.execucoes().then(setExecucoes).catch((e) => aoErro(e.message));
+    api.execucoes().then(setExecucoes).catch((e) => aoErro(e.message)).finally(() => setExecCarregou(true));
   }, [aoErro]);
 
   const meses = useMemo(() => {
@@ -118,7 +120,8 @@ export function Arquivo({ parte, itens, aoErro }: Props) {
 
       {parte === "execucoes" && (
       <section className="execucoes">
-        {execucoes.length === 0 && <p className="vazio">Nenhuma execução registrada ainda. A primeira roda às 7h17 ou quando alguém disparar o fluxo no GitHub.</p>}
+        {!execCarregou && <EsqueletoTabela />}
+        {execCarregou && execucoes.length === 0 && <p className="vazio">Nenhuma execução registrada ainda. A primeira roda às 7h17 ou quando alguém disparar o fluxo no GitHub.</p>}
         <ol>
           {execucoes.map((e) => (
             <li key={e.id} className={`exec exec-${e.status}`}>

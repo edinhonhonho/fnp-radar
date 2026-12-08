@@ -98,7 +98,7 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
         {foto ? <img src={foto} alt="" referrerPolicy="no-referrer" /> : <span className="avatar pequeno">{inicial({ nome, email: eu })}</span>}
       </button>
       {aberto && (
-        <div className="conta-painel" role="dialog" aria-label="Conta e equipe">
+        <div className="conta-painel" role="dialog" aria-label="Conta">
           <header className="conta-eu">
             {foto ? <img src={foto} alt="" referrerPolicy="no-referrer" /> : <span className="avatar">{inicial({ nome, email: eu })}</span>}
             <span>

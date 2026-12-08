@@ -308,9 +308,7 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
                     </h3>
                     {n.resumo && <p className="noticia-resumo">{n.resumo}</p>}
                     {n.motivo && (
-                      <p className="noticia-motivo">
-                        <b>Por que ler:</b> {n.motivo}
-                      </p>
+                      <p className="por-que"><span>Por que ler</span>{n.motivo}</p>
                     )}
                     <p className="noticia-pe">
                       {n.veiculo && <span>{n.veiculo}</span>}

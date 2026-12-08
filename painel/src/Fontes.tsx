@@ -1,3 +1,4 @@
+import { EsqueletoTabela } from "./Esqueleto";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { dominio, quandoFoi } from "./formato";
@@ -49,6 +50,7 @@ export function Fontes({ aba, secao = "oportunidades", podeEditar, eu, aoErro, a
   const fontes = todasFontes.filter((f) => (f.secao ?? "oportunidades") === secao);
   const buscas = todasBuscas.filter((b) => (b.secao ?? "oportunidades") === secao);
   const noticias = secao === "atualidade";
+  const [carregou, setCarregou] = useState(false);
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const vazia = secao === "atualidade" ? FONTE_VAZIA_NOTICIAS : FONTE_VAZIA;
   const [form, setForm] = useState<typeof FONTE_VAZIA & { id?: number }>(vazia);
@@ -70,6 +72,8 @@ export function Fontes({ aba, secao = "oportunidades", podeEditar, eu, aoErro, a
       }
     } catch (e) {
       aoErro((e as Error).message);
+    } finally {
+      setCarregou(true);
     }
   }
   useEffect(() => {
@@ -180,14 +184,14 @@ export function Fontes({ aba, secao = "oportunidades", podeEditar, eu, aoErro, a
           {podeEditar && (
           <form className="form-fonte" onSubmit={salvarFonte}>
             <h2>{form.id ? "Editar fonte" : "Adicionar fonte"}</h2>
-            <div className="grade-form">
+            <div className={`grade-form ${noticias ? "duas" : ""}`}>
               <label className="campo largo">
                 <span>Endereço da página ou do feed</span>
                 <input required value={form.url} placeholder={noticias ? "https://jornal.com.br/feed/" : "https://financiador.org/chamadas"} onChange={(e) => setForm({ ...form, url: e.target.value })} />
               </label>
               <label className="campo">
                 <span>Nome</span>
-                <input value={form.nome} placeholder={noticias ? "Ex.: Agência Senado (vira o nome do veículo)" : "Ex.: Fundação X — Chamadas"} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
+                <input value={form.nome} placeholder={noticias ? "Ex.: Agência Senado" : "Ex.: Fundação X — Chamadas"} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
               </label>
               {!noticias && (
               <label className="campo">
@@ -237,8 +241,9 @@ export function Fontes({ aba, secao = "oportunidades", podeEditar, eu, aoErro, a
           </form>
           )}
 
-          {fontes.length === 0 && <p className="vazio">Nenhum site cadastrado para esta gerência. Adicione um acima ou rode o supabase/sugestoes.sql no Supabase para trazer as sugestões.</p>}
-          <table className="tabela">
+          {carregou && fontes.length === 0 && <p className="vazio">Nenhum site cadastrado para esta gerência. Adicione um acima ou rode o supabase/sugestoes.sql no Supabase para trazer as sugestões.</p>}
+          {!carregou && <EsqueletoTabela />}
+          <table className="tabela" hidden={!carregou}>
             <thead>
               <tr>
                 <th>Fonte</th>

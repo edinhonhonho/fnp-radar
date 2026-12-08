@@ -1,3 +1,4 @@
+import { EsqueletoPagina } from "./Esqueleto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { api, definirGerencia, MODO_DEMO, sb } from "./api";
@@ -94,7 +95,7 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if (carregandoSessao) return <div className="carregando" aria-busy>Abrindo o radar…</div>;
+  if (carregandoSessao) return <main className="conteudo"><EsqueletoPagina tela="inicio" /></main>;
   if (!MODO_DEMO && !sessao) return <Login />;
   const eu = MODO_DEMO ? "edinho@fnp.org.br" : (sessao!.user.email ?? "").toLowerCase();
   const meta = sessao?.user.user_metadata ?? {};
@@ -270,7 +271,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
             href="#config"
             className={`botao-config ${tela === "config" ? "atual" : ""}`}
             aria-current={tela === "config" ? "page" : undefined}
-            title="Configurações: sites, buscas, régua, equipe e execuções do robô"
+            title="Configurações: sites, buscas, réguas e execuções do robô"
             aria-label="Configurações"
             onClick={(e) => {
               e.preventDefault();
@@ -296,7 +297,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
           </p>
         )}
         {!carregado ? (
-          <div className="carregando" aria-busy>Carregando…</div>
+          <EsqueletoPagina tela={tela} />
         ) : (
           <>
             {tela === "inicio" && (
@@ -317,7 +318,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
               <Atualidade noticias={noticias} setNoticias={(fn) => setNoticias((l) => (l ? fn(l) : l))} podeEditar={podeEditar} aoErro={erro} />
             )}
             {tela === "config" && (
-              <Configuracoes key={gerenciaAtiva} secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} gerencia={gerenciaAtiva} itens={itens} membros={membros} foto={foto} aoMudarEquipe={carregarMembros} aoErro={erro} aoAviso={aviso} />
+              <Configuracoes key={gerenciaAtiva} secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} gerencia={gerenciaAtiva} itens={itens} aoErro={erro} aoAviso={aviso} />
             )}
           </>
         )}

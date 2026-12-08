@@ -1,13 +1,13 @@
+import { EsqueletoTabela } from "./Esqueleto";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { Arquivo } from "./Arquivo";
 import { quandoFoi } from "./formato";
 import { reguaPadrao } from "./regua";
 import { Fontes, type AbaFontes } from "./Fontes";
-import { Equipe } from "./Equipe";
-import { NOME_GERENCIA, type Gerencia, type Membro, type Oportunidade } from "./tipos";
+import { NOME_GERENCIA, type Gerencia, type Oportunidade } from "./tipos";
 
-export type SecaoConfig = AbaFontes | "noticias-sites" | "noticias-buscas" | "noticias-criterios" | "execucoes" | "calendario" | "equipe";
+export type SecaoConfig = AbaFontes | "noticias-sites" | "noticias-buscas" | "noticias-criterios" | "execucoes" | "calendario";
 
 interface Item {
   id: SecaoConfig;
@@ -34,15 +34,14 @@ const GRUPOS: Array<{ nome: string; itens: Item[] }> = [
     ],
   },
 ];
-// Não depende da gerência escolhida no topo: vale para o radar inteiro.
-const GRUPO_EQUIPE = {
+// Não depende da gerência escolhida no topo: o robô é um só.
+const GRUPO_GERAL = {
   nome: "Geral",
   itens: [
-      { id: "execucoes", rotulo: "Execuções", texto: "Cada rodada diária do robô, das duas gerências, com o que deu certo e o registro completo." },
-    { id: "equipe", rotulo: "Pessoas e gerências", texto: "Quem tem acesso ao radar, o papel de cada pessoa e em quais gerências ela está. Cada gerência recebe o seu próprio e-mail diário." },
+    { id: "execucoes", rotulo: "Execuções", texto: "Cada rodada diária do robô, das duas gerências, com o que deu certo e o registro completo." },
   ] as Item[],
 };
-const TODOS_GRUPOS = [...GRUPOS, GRUPO_EQUIPE];
+const TODOS_GRUPOS = [...GRUPOS, GRUPO_GERAL];
 export const SECOES_CONFIG: SecaoConfig[] = TODOS_GRUPOS.flatMap((g) => g.itens.map((i) => i.id));
 
 interface Props {
@@ -52,14 +51,11 @@ interface Props {
   eu: string;
   gerencia: Gerencia;
   itens: Oportunidade[];
-  membros: Membro[];
-  foto?: string | null;
-  aoMudarEquipe: () => void;
   aoErro: (msg: string) => void;
   aoAviso: (msg: string) => void;
 }
 
-export function Configuracoes({ secao, irPara, podeEditar, eu, gerencia, itens, membros, foto, aoMudarEquipe, aoErro, aoAviso }: Props) {
+export function Configuracoes({ secao, irPara, podeEditar, eu, gerencia, itens, aoErro, aoAviso }: Props) {
   const todos = TODOS_GRUPOS.flatMap((g) => g.itens.map((i) => ({ ...i, grupo: g.nome })));
   const atual = todos.find((s) => s.id === secao) ?? todos[0];
   const comum = { podeEditar, eu, aoErro, aoAviso };
@@ -68,9 +64,9 @@ export function Configuracoes({ secao, irPara, podeEditar, eu, gerencia, itens, 
       <nav className="config-menu" aria-label="Configurações">
         <h1>Configurações</h1>
         {TODOS_GRUPOS.map((g) => (
-          <div key={g.nome} className={g === GRUPO_EQUIPE ? "config-grupo todas" : "config-grupo"}>
+          <div key={g.nome} className={g === GRUPO_GERAL ? "config-grupo todas" : "config-grupo"}>
             <h2>{g.nome}</h2>
-            <p className="config-escopo">{g === GRUPO_EQUIPE ? "Vale para todas as gerências" : `Da gerência: ${NOME_GERENCIA[gerencia]}`}</p>
+            <p className="config-escopo">{g === GRUPO_GERAL ? "Vale para todas as gerências" : `Da gerência: ${NOME_GERENCIA[gerencia]}`}</p>
             <ul>
               {g.itens.map((s) => (
                 <li key={s.id}>
@@ -89,17 +85,15 @@ export function Configuracoes({ secao, irPara, podeEditar, eu, gerencia, itens, 
             </ul>
           </div>
         ))}
-        {!podeEditar && <p className="so-leitura">Você pode ver tudo aqui. Só admins da equipe mudam sites, buscas, régua e pessoas.</p>}
+        {!podeEditar && <p className="so-leitura">Você pode ver tudo aqui. Só admins da equipe mudam sites, buscas e réguas.</p>}
       </nav>
       <section className="config-corpo" aria-labelledby="config-titulo">
         <header className="pagina-cabeca">
-          <p className="config-onde">{atual.id === "equipe" || atual.id === "execucoes" ? "Geral, todas as gerências" : `${atual.grupo}, ${NOME_GERENCIA[gerencia]}`}</p>
+          <p className="config-onde">{atual.id === "execucoes" ? "Geral, todas as gerências" : `${atual.grupo}, ${NOME_GERENCIA[gerencia]}`}</p>
           <h2 id="config-titulo">{atual.rotulo}</h2>
           <p className="lede">{atual.texto}</p>
         </header>
-        {atual.id === "equipe" ? (
-          <Equipe eu={eu} foto={foto} membros={membros} aoMudar={aoMudarEquipe} aoErro={aoErro} />
-        ) : atual.id === "execucoes" || atual.id === "calendario" ? (
+        {atual.id === "execucoes" || atual.id === "calendario" ? (
           <Arquivo parte={atual.id} itens={itens} aoErro={aoErro} />
         ) : atual.id === "noticias-criterios" ? (
           <>
@@ -175,7 +169,7 @@ function ReguaAtualidade({ podeEditar, eu, gerencia, aoErro, aoAviso }: ReguaPro
       </div>
     );
   }
-  if (texto === null) return <p className="sutil">Carregando…</p>;
+  if (texto === null) return <EsqueletoTabela linhas={4} />;
   return (
     <div className="regua">
       {padrao && <p className="sutil">Este é o texto padrão, que o robô já usa. Edite e salve para valer a versão da equipe.</p>}

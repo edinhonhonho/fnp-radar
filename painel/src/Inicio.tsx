@@ -1,3 +1,4 @@
+import { VitrineVazia } from "./Esqueleto";
 import { useMemo, useState } from "react";
 import { Nota } from "./Nota";
 import { diasAte, quandoFoi, textoValor } from "./formato";
@@ -107,7 +108,7 @@ export function Inicio(props: {
               <Kicker n={manchete} />
               <h2><a href={manchete.url} target="_blank" rel="noopener noreferrer">{manchete.titulo}</a></h2>
               {manchete.resumo && <p className="manchete-resumo">{manchete.resumo}</p>}
-              {manchete.motivo && <p className="manchete-motivo"><strong>Por que ler:</strong> {manchete.motivo}</p>}
+              {manchete.motivo && <p className="por-que"><span>Por que ler</span>{manchete.motivo}</p>}
               <p className="materia-pe">
                 {[manchete.veiculo, quandoFoi(manchete.publicado_em ?? manchete.descoberto_em)].filter(Boolean).join(", ")}
                 {manchete.destaque && <span className="selo-destaque">Destaque da equipe</span>}
@@ -129,7 +130,7 @@ export function Inicio(props: {
           <button className="botao-texto" onClick={() => irPara("triagem")}>Ver em Oportunidades</button>
         </header>
         {prazos.length === 0 ? (
-          <p className="vazio">Nenhum edital ou prêmio aberto com prazo.</p>
+          <VitrineVazia titulo="Nenhum edital ou prêmio aberto agora" texto="Quando o robô achar uma chamada com prazo, ela aparece aqui, ordenada pelo que fecha primeiro." />
         ) : (
           <ol className="vitrine">
             {prazos.map(({ o, d }) => (
