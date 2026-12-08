@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { Arquivo } from "./Arquivo";
 import { quandoFoi } from "./formato";
-import { REGUA_ATUALIDADE_PADRAO } from "./regua";
+import { reguaPadrao } from "./regua";
 import { Fontes, type AbaFontes } from "./Fontes";
 import { Equipe } from "./Equipe";
-import type { Membro, Oportunidade } from "./tipos";
+import type { Gerencia, Membro, Oportunidade } from "./tipos";
 
 export type SecaoConfig = AbaFontes | "noticias-sites" | "noticias-buscas" | "noticias-criterios" | "execucoes" | "calendario" | "equipe";
 
@@ -53,6 +53,7 @@ interface Props {
   irPara: (s: SecaoConfig) => void;
   podeEditar: boolean;
   eu: string;
+  gerencia: Gerencia;
   itens: Oportunidade[];
   membros: Membro[];
   foto?: string | null;
@@ -61,7 +62,7 @@ interface Props {
   aoAviso: (msg: string) => void;
 }
 
-export function Configuracoes({ secao, irPara, podeEditar, eu, itens, membros, foto, aoMudarEquipe, aoErro, aoAviso }: Props) {
+export function Configuracoes({ secao, irPara, podeEditar, eu, gerencia, itens, membros, foto, aoMudarEquipe, aoErro, aoAviso }: Props) {
   const todos = GRUPOS.flatMap((g) => g.itens.map((i) => ({ ...i, grupo: g.nome })));
   const atual = todos.find((s) => s.id === secao) ?? todos[0];
   const comum = { podeEditar, eu, aoErro, aoAviso };
@@ -104,7 +105,7 @@ export function Configuracoes({ secao, irPara, podeEditar, eu, itens, membros, f
           <Arquivo parte={atual.id} itens={itens} aoErro={aoErro} />
         ) : atual.id === "noticias-criterios" ? (
           <>
-            <ReguaAtualidade podeEditar={podeEditar} eu={eu} aoErro={aoErro} aoAviso={aoAviso} />
+            <ReguaAtualidade gerencia={gerencia} podeEditar={podeEditar} eu={eu} aoErro={aoErro} aoAviso={aoAviso} />
             <Criterios />
           </>
         ) : atual.id === "noticias-sites" ? (
@@ -120,13 +121,14 @@ export function Configuracoes({ secao, irPara, podeEditar, eu, itens, membros, f
 }
 
 interface ReguaProps {
+  gerencia: Gerencia;
   podeEditar: boolean;
   eu: string;
   aoErro: (msg: string) => void;
   aoAviso: (msg: string) => void;
 }
 
-function ReguaAtualidade({ podeEditar, eu, aoErro, aoAviso }: ReguaProps) {
+function ReguaAtualidade({ podeEditar, eu, gerencia, aoErro, aoAviso }: ReguaProps) {
   const [texto, setTexto] = useState<string | null>(null);
   const [salvo, setSalvo] = useState("");
   const [mudanca, setMudanca] = useState<{ em: string; por: string | null } | null>(null);
@@ -141,7 +143,7 @@ function ReguaAtualidade({ podeEditar, eu, aoErro, aoAviso }: ReguaProps) {
           setSemColuna(true);
           return;
         }
-        const atual = (p.texto_atualidade ?? "").trim() ? (p.texto_atualidade as string) : REGUA_ATUALIDADE_PADRAO;
+        const atual = (p.texto_atualidade ?? "").trim() ? (p.texto_atualidade as string) : reguaPadrao(gerencia);
         setPadrao(!(p.texto_atualidade ?? "").trim());
         setTexto(atual);
         setSalvo((p.texto_atualidade ?? "").trim() ? atual : "");

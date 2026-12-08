@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { dataCurta, diasAte, textoPrazo } from "./formato";
 import { ROTULO_TIPO, type Oportunidade } from "./tipos";
 
@@ -40,8 +40,80 @@ function hash(s: string): number {
   return (h >>> 0) / 4294967295;
 }
 
+// Som do radar: um "pim" curto no instante em que o feixe passa por um achado e ele pisca.
+// Quanto maior a nota, mais agudo. O navegador só libera áudio depois de um clique ou tecla na página.
+const CHAVE_SOM = "radar.som";
+function somGuardado(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_SOM) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+function usarSomDoRadar(raiz: React.RefObject<SVGSVGElement | null>, ligado: boolean) {
+  const contexto = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    if (!ligado || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+
+    const liberar = () => {
+      if (!contexto.current) contexto.current = new Ctx();
+      if (contexto.current.state === "suspended") void contexto.current.resume();
+    };
+    window.addEventListener("pointerdown", liberar);
+    window.addEventListener("keydown", liberar);
+
+    const pim = (nota: number) => {
+      const ac = contexto.current;
+      if (!ac || ac.state !== "running") return;
+      const agora = ac.currentTime;
+      const osc = ac.createOscillator();
+      const ganho = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 520 + Math.max(0, Math.min(5, nota)) * 130;
+      ganho.gain.setValueAtTime(0.0001, agora);
+      ganho.gain.exponentialRampToValueAtTime(0.045, agora + 0.01);
+      ganho.gain.exponentialRampToValueAtTime(0.0001, agora + 0.22);
+      osc.connect(ganho).connect(ac.destination);
+      osc.start(agora);
+      osc.stop(agora + 0.25);
+    };
+
+    // Cada piscada é uma volta nova da animação do achado: quando o número da volta sobe, toca.
+    const voltas = new WeakMap<Element, number>();
+    let quadro = 0;
+    const ciclo = () => {
+      let tocados = 0;
+      raiz.current?.querySelectorAll<SVGGElement>(".blip").forEach((el) => {
+        const anim = el.getAnimations()[0];
+        const volta = anim?.effect?.getComputedTiming().currentIteration;
+        if (volta == null) return;
+        const antes = voltas.get(el);
+        voltas.set(el, volta);
+        if (antes !== undefined && volta > antes && tocados < 3) {
+          tocados += 1;
+          pim(Number(el.dataset.nota ?? 3));
+        }
+      });
+      quadro = requestAnimationFrame(ciclo);
+    };
+    quadro = requestAnimationFrame(ciclo);
+    return () => {
+      cancelAnimationFrame(quadro);
+      window.removeEventListener("pointerdown", liberar);
+      window.removeEventListener("keydown", liberar);
+    };
+  }, [ligado, raiz]);
+}
+
 export function Varredura({ itens, horizonte, aoAbrir, selecionado, rodape, foco: focoFora, aoFocar, cabeca }: Props) {
   const [focoDentro, setFocoDentro] = useState<number | null>(null);
+  const [som, setSom] = useState(somGuardado);
+  const svgRef = useRef<SVGSVGElement>(null);
+  usarSomDoRadar(svgRef, som);
   const foco = focoFora !== undefined ? focoFora : focoDentro;
   const setFoco = (id: number | null) => {
     setFocoDentro(id);
@@ -78,8 +150,25 @@ export function Varredura({ itens, horizonte, aoAbrir, selecionado, rodape, foco
     <figure className="varredura">
       {cabeca}
       <div className="escopo">
+        <button
+          type="button"
+          className="som-radar"
+          aria-pressed={som}
+          title={som ? "Desligar o som do radar" : "Ligar o som do radar"}
+          onClick={() => {
+            const novo = !som;
+            setSom(novo);
+            try { localStorage.setItem(CHAVE_SOM, novo ? "on" : "off"); } catch { /* vale até recarregar */ }
+          }}
+        >
+          <svg viewBox="0 0 20 20" aria-hidden>
+            <path d="M3 8v4h3l4 3.5v-11L6 8H3Z" />
+            {som ? <path d="M13 7.5a3.5 3.5 0 0 1 0 5M15.2 5.5a6.4 6.4 0 0 1 0 9" /> : <path d="m13 8 4 4m0-4-4 4" />}
+          </svg>
+          <span className="so-leitor">{som ? "Som ligado" : "Som desligado"}</span>
+        </button>
         <div className="feixe" style={{ animationDuration: `${VOLTA_S}s` }} aria-hidden />
-        <svg viewBox={`0 0 ${TAM} ${TAM}`} role="group" aria-label={`Radar de prazos: ${comPrazo} oportunidades com prazo nos próximos ${horizonte} dias`}>
+        <svg ref={svgRef} viewBox={`0 0 ${TAM} ${TAM}`} role="group" aria-label={`Radar de prazos: ${comPrazo} oportunidades com prazo nos próximos ${horizonte} dias`}>
           <defs>
             <radialGradient id="zona-urgente">
               <stop offset="0%" stopColor="var(--alerta)" stopOpacity="0.22" />
@@ -115,6 +204,7 @@ export function Varredura({ itens, horizonte, aoAbrir, selecionado, rodape, foco
                 className={`blip tipo-${p.o.tipo} ${p.dias === null ? "sem-data" : ""} ${p.dias !== null && p.dias <= 14 ? "perto" : ""} ${ativo ? "ativo" : ""}`}
                 style={{ animationDelay: `${atraso}s`, animationDuration: `${VOLTA_S}s` }}
                 transform={`translate(${p.x} ${p.y}) rotate(${p.ang})`}
+                data-nota={p.o.nota}
                 tabIndex={0}
                 role="button"
                 aria-label={`${p.o.titulo}, ${p.o.financiador ?? ROTULO_TIPO[p.o.tipo]}, ${p.dias === null ? "sem data" : textoPrazo(p.o.prazo)}, nota ${p.o.nota}`}

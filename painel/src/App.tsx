@@ -270,7 +270,8 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
             href="#config"
             className={`botao-config ${tela === "config" ? "atual" : ""}`}
             aria-current={tela === "config" ? "page" : undefined}
-            title="Configurações: sites, buscas, régua e execuções do robô"
+            title="Configurações: sites, buscas, régua, equipe e execuções do robô"
+            aria-label="Configurações"
             onClick={(e) => {
               e.preventDefault();
               irPara("config");
@@ -279,7 +280,6 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
             <svg viewBox="0 0 20 20" aria-hidden>
               <path d="M10 6.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Zm7 4.3v-2.2l-2-.4a5.6 5.6 0 0 0-.6-1.4l1.2-1.7-1.6-1.6-1.7 1.2c-.4-.3-.9-.5-1.4-.6l-.4-2H8.3l-.4 2c-.5.1-1 .3-1.4.6L4.8 3.8 3.2 5.4l1.2 1.7c-.3.4-.5.9-.6 1.4l-2 .4v2.2l2 .4c.1.5.3 1 .6 1.4l-1.2 1.7 1.6 1.6 1.7-1.2c.4.3.9.5 1.4.6l.4 2h2.2l.4-2c.5-.1 1-.3 1.4-.6l1.7 1.2 1.6-1.6-1.2-1.7c.3-.4.5-.9.6-1.4l2-.4Z" />
             </svg>
-            <span>Configurações</span>
           </a>
           <Conta
             eu={eu} gerenciaAtiva={gerenciaAtiva} nome={nome} foto={foto} membros={membros}
@@ -318,7 +318,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
               <Atualidade noticias={noticias} setNoticias={(fn) => setNoticias((l) => (l ? fn(l) : l))} podeEditar={podeEditar} aoErro={erro} />
             )}
             {tela === "config" && (
-              <Configuracoes key={gerenciaAtiva} secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} itens={itens} membros={membros} foto={foto} aoMudarEquipe={carregarMembros} aoErro={erro} aoAviso={aviso} />
+              <Configuracoes key={gerenciaAtiva} secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} gerencia={gerenciaAtiva} itens={itens} membros={membros} foto={foto} aoMudarEquipe={carregarMembros} aoErro={erro} aoAviso={aviso} />
             )}
           </>
         )}
