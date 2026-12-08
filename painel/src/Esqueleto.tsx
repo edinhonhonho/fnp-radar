@@ -92,10 +92,12 @@ export function EsqueletoTabela({ linhas: n = 5 }: { linhas?: number }) {
 export function VitrineVazia({ titulo, texto }: { titulo: string; texto: string }) {
   return (
     <div className="vitrine-vazia">
-      <CartaoVitrine />
-      <div>
-        <h3>{titulo}</h3>
-        <p>{texto}</p>
+      <div className="esq-cartao">
+        <i className="esq esq-bloco" aria-hidden style={{ aspectRatio: "16 / 6" }} />
+        <div className="vitrine-vazia-texto">
+          <h3>{titulo}</h3>
+          <p>{texto}</p>
+        </div>
       </div>
     </div>
   );

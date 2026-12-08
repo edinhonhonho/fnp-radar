@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Nota } from "./Nota";
 import { diasAte, quandoFoi, textoValor } from "./formato";
 import { Varredura } from "./Varredura";
-import { ROTULO_ESCOPO, ROTULO_STATUS, ROTULO_TIPO, type Execucao, type Noticia, type Oportunidade, type Status } from "./tipos";
+import { ROTULO_ESCOPO, ROTULO_TIPO, type Execucao, type Noticia, type Oportunidade, type Status } from "./tipos";
 
 /** Foto de capa. Se a imagem não carregar (link quebrado, site que bloqueia), some em vez de deixar um buraco. */
 function Foto({ src, className = "" }: { src?: string | null; className?: string }) {
@@ -195,7 +195,6 @@ export function Inicio(props: {
   );
 }
 
-const FUNIL: Status[] = ["novo", "avaliando", "vai_submeter", "submetido"];
 
 function proximaExecucao(): string {
   const agora = new Date();
@@ -216,7 +215,7 @@ function Prazos(props: {
   gaveta: number | null;
   irParaTriagem: (visao: Status) => void;
 }) {
-  const { itens, abertas, horizonte, setHorizonte, execucoes, aoAbrir, gaveta, irParaTriagem } = props;
+  const { abertas, horizonte, setHorizonte, aoAbrir, gaveta } = props;
   const naLinha = abertas.filter((o) => o.tipo !== "sinal");
   const urgentes = naLinha.filter((o) => {
     const d = diasAte(o.prazo);
@@ -248,10 +247,6 @@ function Prazos(props: {
   );
   const noRadar = noRadarLista.length;
   const [foco, setFoco] = useState<number | null>(null);
-  const ultima = execucoes[0];
-  const e = ultima?.estatisticas ?? {};
-  const mesa = FUNIL.map((s) => ({ s, n: itens.filter((o) => o.tipo !== "sinal" && o.status === s).length }));
-  const totalMesa = mesa.reduce((t, m) => t + m.n, 0) || 1;
 
   return (
     <div className="radar">
@@ -355,46 +350,6 @@ function Prazos(props: {
         </section>
       </div>
 
-      <div className="radar-rodape">
-        <section className="mesa" aria-labelledby="mesa-titulo">
-          <h2 id="mesa-titulo">Situação da equipe</h2>
-          <div className="mesa-barra" aria-hidden>
-            {mesa.map(({ s, n }) => n > 0 && <span key={s} className={`s-${s}`} style={{ flexGrow: n / totalMesa }} />)}
-          </div>
-          <ul className="mesa-legenda">
-            {mesa.map(({ s, n }) => (
-              <li key={s}>
-                <button onClick={() => irParaTriagem(s)}>
-                  <i className={`s-${s}`} />
-                  <strong>{n}</strong> {s === "novo" ? "sem decisão" : ROTULO_STATUS[s].toLowerCase()}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className={`robo exec-${ultima?.status ?? "nenhuma"}`} aria-labelledby="robo-titulo">
-          <h2 id="robo-titulo">
-            <span className="agente-luz" aria-hidden />
-            {ultima ? `Robô rodou ${quandoFoi(ultima.iniciado_em)}` : "O robô ainda não rodou"}
-          </h2>
-          {ultima && (
-            <p>
-              Leu {e.fontes_ok ?? e.fontes ?? 0} páginas, fez {e.buscas ?? 0} buscas, avaliou {e.triados ?? 0} textos com a IA e guardou{" "}
-              <strong>{e.novas ?? 0} {(e.novas ?? 0) === 1 ? "achado novo" : "achados novos"}</strong> entre editais, prêmios e sinais
-              {e.atualidade_novas !== undefined && <>, além de <a href="#atualidade">{e.atualidade_novas} {e.atualidade_novas === 1 ? "notícia" : "notícias"}</a></>}.
-              {ultima.status !== "ok" && (() => {
-                const falhou = Math.max(0, (e.fontes ?? 0) - (e.fontes_ok ?? e.fontes ?? 0));
-                return falhou > 0 ? (
-                  <> <strong className="urgente">{falhou === 1 ? "1 página não abriu" : `${falhou} páginas não abriram`}</strong>; as outras foram lidas normalmente. <a href="#config/paginas">Ver quais e o que fazer</a></>
-                ) : (
-                  <> <strong className="urgente">Uma parte da rodada deu erro</strong>; o resto foi guardado. <a href="#config/execucoes">Ver o registro</a></>
-                );
-              })()}
-            </p>
-          )}
-          <p className="robo-proxima">Próxima rodada {proximaExecucao()}, às 7h17.</p>
-        </section>
-      </div>
     </div>
   );
 }

@@ -1167,12 +1167,12 @@ button.chip-g:hover { border-color: var(--marinho); color: var(--marinho); }
 .esq-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
 .esq-config { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 48px; }
 @media (max-width: 800px) { .esq-capa, .esq-config { grid-template-columns: 1fr; } }
-.vitrine-vazia { display: grid; grid-template-columns: minmax(230px, 270px) minmax(0, 1fr); gap: 24px; align-items: center; }
+.vitrine-vazia { max-width: 560px; }
 .vitrine-vazia .esq-cartao { border-style: dashed; border-color: var(--linha-forte); background: transparent; }
-.vitrine-vazia .esq-cartao .esq-bloco { aspect-ratio: 16 / 9; }
+.vitrine-vazia .esq-bloco { opacity: .6; }
+.vitrine-vazia-texto { padding: 18px 20px 20px; }
 .vitrine-vazia h3 { font-size: var(--t-16); font-weight: 800; margin: 0 0 6px; }
-.vitrine-vazia p { color: var(--texto-2); max-width: 52ch; margin: 0; }
-@media (max-width: 640px) { .vitrine-vazia { grid-template-columns: 1fr; } }
+.vitrine-vazia p { color: var(--texto-2); margin: 0; }
 
 .arquivo > .lede { margin: 0 0 24px; }
 .regua > .sutil { margin: 0 0 12px; }
