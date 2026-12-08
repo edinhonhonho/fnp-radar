@@ -1118,3 +1118,9 @@ button.chip-g:hover { border-color: var(--marinho); color: var(--marinho); }
 .chip-g.ligado.g-mobilidade { background: #eeaf1933; border-color: #eeaf19; color: #6b4a00; }
 .chip-g.ligado.g-meio_ambiente { background: #3cb37126; border-color: #3cb371; color: #14602f; }
 .chip-g.fixo { cursor: default; }
+
+.conta-gerencias-minhas { margin: 0 0 6px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: var(--t-12); color: var(--texto-2); }
+.equipe { max-width: 720px; }
+.equipe-lista li { grid-template-columns: 40px 1fr auto; padding: 12px 0; }
+.equipe-lista .avatar { width: 40px; height: 40px; }
+.equipe-lista .conta-pessoa .membro-nome { font-size: var(--t-16); }

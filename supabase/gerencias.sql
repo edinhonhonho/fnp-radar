@@ -12,6 +12,41 @@ alter table public.execucoes     add column if not exists gerencia text not null
 create index if not exists oportunidades_gerencia_idx on public.oportunidades (gerencia);
 create index if not exists noticias_gerencia_idx on public.noticias (gerencia);
 
+-- ---------------------------------------------------------------------------- o mesmo endereço pode estar nas duas gerências
+-- Antes, endereço de página, de notícia, de oportunidade e consulta de busca eram únicos no banco inteiro.
+-- Agora são únicos dentro de cada gerência.
+do $$
+declare
+  alvo record;
+  c record;
+begin
+  for alvo in select * from (values
+      ('oportunidades', array['url_canonica']),
+      ('noticias',      array['url_canonica']),
+      ('fontes',        array['url']),
+      ('buscas',        array['consulta','motor'])
+    ) as t(tabela, colunas)
+  loop
+    for c in
+      select con.conname
+        from pg_constraint con
+       where con.conrelid = format('public.%I', alvo.tabela)::regclass
+         and con.contype = 'u'
+         and (select array_agg(a.attname::text order by a.attname)
+                from unnest(con.conkey) k join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k)
+             in (select array_agg(x order by x) from unnest(alvo.colunas) x
+                 union all select array_agg(x order by x) from unnest(alvo.colunas || array['secao']) x)
+    loop
+      execute format('alter table public.%I drop constraint %I', alvo.tabela, c.conname);
+    end loop;
+  end loop;
+end $$;
+
+create unique index if not exists oportunidades_url_gerencia_uq on public.oportunidades (url_canonica, gerencia);
+create unique index if not exists noticias_url_gerencia_uq      on public.noticias (url_canonica, gerencia);
+create unique index if not exists fontes_url_gerencia_uq        on public.fontes (url, gerencia);
+create unique index if not exists buscas_consulta_gerencia_uq   on public.buscas (consulta, motor, secao, gerencia);
+
 -- ---------------------------------------------------------------------------- em quais gerências cada pessoa está
 -- Quem está nas duas recebe os dois e-mails diários.
 alter table public.membros add column if not exists gerencias text[] not null default '{mobilidade}';
@@ -58,7 +93,7 @@ from (values
   ('financiamento climático cidades brasileiras', 'google_news', 'atualidade')
 ) as v(consulta, motor, secao)
 where not exists (
-  select 1 from public.buscas b where b.consulta = v.consulta and b.motor = v.motor
+  select 1 from public.buscas b where b.consulta = v.consulta and b.motor = v.motor and b.secao = v.secao and b.gerencia = 'meio_ambiente'
 );
 
 -- ---------------------------------------------------------------------------- admins escolhem as gerências de cada pessoa

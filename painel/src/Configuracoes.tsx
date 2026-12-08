@@ -4,9 +4,10 @@ import { Arquivo } from "./Arquivo";
 import { quandoFoi } from "./formato";
 import { REGUA_ATUALIDADE_PADRAO } from "./regua";
 import { Fontes, type AbaFontes } from "./Fontes";
-import type { Oportunidade } from "./tipos";
+import { Equipe } from "./Equipe";
+import type { Membro, Oportunidade } from "./tipos";
 
-export type SecaoConfig = AbaFontes | "noticias-sites" | "noticias-buscas" | "noticias-criterios" | "execucoes" | "calendario";
+export type SecaoConfig = AbaFontes | "noticias-sites" | "noticias-buscas" | "noticias-criterios" | "execucoes" | "calendario" | "equipe";
 
 interface Item {
   id: SecaoConfig;
@@ -32,6 +33,12 @@ const GRUPOS: Array<{ nome: string; itens: Item[] }> = [
     ],
   },
   {
+    nome: "Equipe",
+    itens: [
+      { id: "equipe", rotulo: "Pessoas e gerências", texto: "Quem tem acesso ao radar, o papel de cada pessoa e em quais gerências ela está. Cada gerência recebe o seu próprio e-mail diário." },
+    ],
+  },
+  {
     nome: "Robô",
     itens: [
       { id: "execucoes", rotulo: "Execuções", texto: "Cada rodada diária, com o que deu certo e o registro completo." },
@@ -47,11 +54,14 @@ interface Props {
   podeEditar: boolean;
   eu: string;
   itens: Oportunidade[];
+  membros: Membro[];
+  foto?: string | null;
+  aoMudarEquipe: () => void;
   aoErro: (msg: string) => void;
   aoAviso: (msg: string) => void;
 }
 
-export function Configuracoes({ secao, irPara, podeEditar, eu, itens, aoErro, aoAviso }: Props) {
+export function Configuracoes({ secao, irPara, podeEditar, eu, itens, membros, foto, aoMudarEquipe, aoErro, aoAviso }: Props) {
   const todos = GRUPOS.flatMap((g) => g.itens.map((i) => ({ ...i, grupo: g.nome })));
   const atual = todos.find((s) => s.id === secao) ?? todos[0];
   const comum = { podeEditar, eu, aoErro, aoAviso };
@@ -80,7 +90,7 @@ export function Configuracoes({ secao, irPara, podeEditar, eu, itens, aoErro, ao
             </ul>
           </div>
         ))}
-        {!podeEditar && <p className="so-leitura">Você pode ver tudo aqui. Só admins da equipe mudam sites, buscas e a régua.</p>}
+        {!podeEditar && <p className="so-leitura">Você pode ver tudo aqui. Só admins da equipe mudam sites, buscas, régua e pessoas.</p>}
       </nav>
       <section className="config-corpo" aria-labelledby="config-titulo">
         <header className="pagina-cabeca">
@@ -88,7 +98,9 @@ export function Configuracoes({ secao, irPara, podeEditar, eu, itens, aoErro, ao
           <h2 id="config-titulo">{atual.rotulo}</h2>
           <p className="lede">{atual.texto}</p>
         </header>
-        {atual.id === "execucoes" || atual.id === "calendario" ? (
+        {atual.id === "equipe" ? (
+          <Equipe eu={eu} foto={foto} membros={membros} aoMudar={aoMudarEquipe} aoErro={aoErro} />
+        ) : atual.id === "execucoes" || atual.id === "calendario" ? (
           <Arquivo parte={atual.id} itens={itens} aoErro={aoErro} />
         ) : atual.id === "noticias-criterios" ? (
           <>

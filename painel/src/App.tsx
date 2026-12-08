@@ -284,6 +284,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
           <Conta
             eu={eu} gerenciaAtiva={gerenciaAtiva} nome={nome} foto={foto} membros={membros}
             aoMudar={carregarMembros} aoErro={erro}
+            irParaEquipe={() => { window.location.hash = "config/equipe"; setTela("config"); setSecao("equipe"); }}
             aoSair={() => (sb ? sb.auth.signOut() : aviso("No modo demonstração não há sessão para encerrar."))}
           />
         </div>
@@ -317,7 +318,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
               <Atualidade noticias={noticias} setNoticias={(fn) => setNoticias((l) => (l ? fn(l) : l))} podeEditar={podeEditar} aoErro={erro} />
             )}
             {tela === "config" && (
-              <Configuracoes key={gerenciaAtiva} secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} itens={itens} aoErro={erro} aoAviso={aviso} />
+              <Configuracoes key={gerenciaAtiva} secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} itens={itens} membros={membros} foto={foto} aoMudarEquipe={carregarMembros} aoErro={erro} aoAviso={aviso} />
             )}
           </>
         )}
