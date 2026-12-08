@@ -12,17 +12,15 @@ interface Props {
   aoMudar: () => void;
   aoErro: (msg: string) => void;
   aoSair: () => void;
-  irParaEquipe: () => void;
 }
 
 // Menu da conta: abre ao passar o mouse, ao focar ou ao clicar na foto. Traz o e-mail diário, as gerências da pessoa e o botão de sair.
-export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro, aoSair, irParaEquipe }: Props) {
+export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro, aoSair }: Props) {
   const [aberto, setAberto] = useState(false);
   const fechar = useRef<number | undefined>(undefined);
   const raiz = useRef<HTMLDivElement>(null);
   const euMembro = membros.find((m) => m.email === eu);
   const semColunaGerencias = membros.length > 0 && membros.every((m) => m.gerencias === undefined);
-  const todosAtivos = membros.filter((m) => m.ativo !== false).length;
   const minhasGerencias = euMembro ? gerenciasDe(euMembro) : [gerenciaAtiva];
   const semColunaEmail = !!euMembro && euMembro.recebe_email === undefined;
 
@@ -118,12 +116,11 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
             </p>
           </section>
 
-          <section className="conta-equipe">
-            <button className="botao-texto" onClick={() => { setAberto(false); irParaEquipe(); }}>Ver a equipe, {todosAtivos} pessoas</button>
-          </section>
-
           <footer className="conta-rodape">
-            <button className="botao-sair" onClick={aoSair}>Sair do radar</button>
+            <button className="botao-sair" onClick={aoSair}>
+              <svg viewBox="0 0 20 20" aria-hidden><path d="M8 3.5H5.5a1.5 1.5 0 0 0-1.5 1.5v10a1.5 1.5 0 0 0 1.5 1.5H8M12.5 6.5 16 10l-3.5 3.5M16 10H8" /></svg>
+              Sair
+            </button>
           </footer>
         </div>
       )}

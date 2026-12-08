@@ -284,7 +284,6 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
           <Conta
             eu={eu} gerenciaAtiva={gerenciaAtiva} nome={nome} foto={foto} membros={membros}
             aoMudar={carregarMembros} aoErro={erro}
-            irParaEquipe={() => { window.location.hash = "config/equipe"; setTela("config"); setSecao("equipe"); }}
             aoSair={() => (sb ? sb.auth.signOut() : aviso("No modo demonstração não há sessão para encerrar."))}
           />
         </div>

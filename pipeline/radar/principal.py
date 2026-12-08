@@ -411,6 +411,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.gerencia:
         fazer = [g for g in fazer if g == args.gerencia]
     codigo = 0
+    if args.agendado and not cfg.seco and (datetime.now(timezone.utc) - timedelta(hours=3)).hour < 7:
+        # O GitHub às vezes dispara tentativas atrasadas de madrugada; elas gastariam a rodada do dia
+        # e o e-mail sairia à meia-noite em vez de às 7h.
+        log.info("Antes das 7h em Brasília: a rodada automática espera o horário da manhã.")
+        return 0
     with cliente_http() as cliente:
         for g in fazer:
             if args.agendado and not cfg.seco and ja_rodou_hoje(banco, gerencia=g):

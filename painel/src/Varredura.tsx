@@ -149,24 +149,24 @@ export function Varredura({ itens, horizonte, aoAbrir, selecionado, rodape, foco
   return (
     <figure className="varredura">
       {cabeca}
+      <button
+        type="button"
+        className="som-radar"
+        aria-pressed={som}
+        title={som ? "Desligar o som do radar" : "Ligar o som do radar"}
+        onClick={() => {
+          const novo = !som;
+          setSom(novo);
+          try { localStorage.setItem(CHAVE_SOM, novo ? "on" : "off"); } catch { /* vale até recarregar */ }
+        }}
+      >
+        <svg viewBox="0 0 20 20" aria-hidden>
+          <path d="M3 8v4h3l4 3.5v-11L6 8H3Z" />
+          {som ? <path d="M13 7.5a3.5 3.5 0 0 1 0 5M15.2 5.5a6.4 6.4 0 0 1 0 9" /> : <path d="m13 8 4 4m0-4-4 4" />}
+        </svg>
+        <span className="so-leitor">{som ? "Som ligado" : "Som desligado"}</span>
+      </button>
       <div className="escopo">
-        <button
-          type="button"
-          className="som-radar"
-          aria-pressed={som}
-          title={som ? "Desligar o som do radar" : "Ligar o som do radar"}
-          onClick={() => {
-            const novo = !som;
-            setSom(novo);
-            try { localStorage.setItem(CHAVE_SOM, novo ? "on" : "off"); } catch { /* vale até recarregar */ }
-          }}
-        >
-          <svg viewBox="0 0 20 20" aria-hidden>
-            <path d="M3 8v4h3l4 3.5v-11L6 8H3Z" />
-            {som ? <path d="M13 7.5a3.5 3.5 0 0 1 0 5M15.2 5.5a6.4 6.4 0 0 1 0 9" /> : <path d="m13 8 4 4m0-4-4 4" />}
-          </svg>
-          <span className="so-leitor">{som ? "Som ligado" : "Som desligado"}</span>
-        </button>
         <div className="feixe" style={{ animationDuration: `${VOLTA_S}s` }} aria-hidden />
         <svg ref={svgRef} viewBox={`0 0 ${TAM} ${TAM}`} role="group" aria-label={`Radar de prazos: ${comPrazo} oportunidades com prazo nos próximos ${horizonte} dias`}>
           <defs>

@@ -5,7 +5,7 @@ import { quandoFoi } from "./formato";
 import { reguaPadrao } from "./regua";
 import { Fontes, type AbaFontes } from "./Fontes";
 import { Equipe } from "./Equipe";
-import type { Gerencia, Membro, Oportunidade } from "./tipos";
+import { NOME_GERENCIA, type Gerencia, type Membro, type Oportunidade } from "./tipos";
 
 export type SecaoConfig = AbaFontes | "noticias-sites" | "noticias-buscas" | "noticias-criterios" | "execucoes" | "calendario" | "equipe";
 
@@ -33,12 +33,6 @@ const GRUPOS: Array<{ nome: string; itens: Item[] }> = [
     ],
   },
   {
-    nome: "Equipe",
-    itens: [
-      { id: "equipe", rotulo: "Pessoas e gerências", texto: "Quem tem acesso ao radar, o papel de cada pessoa e em quais gerências ela está. Cada gerência recebe o seu próprio e-mail diário." },
-    ],
-  },
-  {
     nome: "Robô",
     itens: [
       { id: "execucoes", rotulo: "Execuções", texto: "Cada rodada diária, com o que deu certo e o registro completo." },
@@ -46,7 +40,15 @@ const GRUPOS: Array<{ nome: string; itens: Item[] }> = [
     ],
   },
 ];
-export const SECOES_CONFIG: SecaoConfig[] = GRUPOS.flatMap((g) => g.itens.map((i) => i.id));
+// Não depende da gerência escolhida no topo: vale para o radar inteiro.
+const GRUPO_EQUIPE = {
+  nome: "Equipe",
+  itens: [
+    { id: "equipe", rotulo: "Pessoas e gerências", texto: "Quem tem acesso ao radar, o papel de cada pessoa e em quais gerências ela está. Cada gerência recebe o seu próprio e-mail diário." },
+  ] as Item[],
+};
+const TODOS_GRUPOS = [...GRUPOS, GRUPO_EQUIPE];
+export const SECOES_CONFIG: SecaoConfig[] = TODOS_GRUPOS.flatMap((g) => g.itens.map((i) => i.id));
 
 interface Props {
   secao: SecaoConfig;
@@ -63,16 +65,17 @@ interface Props {
 }
 
 export function Configuracoes({ secao, irPara, podeEditar, eu, gerencia, itens, membros, foto, aoMudarEquipe, aoErro, aoAviso }: Props) {
-  const todos = GRUPOS.flatMap((g) => g.itens.map((i) => ({ ...i, grupo: g.nome })));
+  const todos = TODOS_GRUPOS.flatMap((g) => g.itens.map((i) => ({ ...i, grupo: g.nome })));
   const atual = todos.find((s) => s.id === secao) ?? todos[0];
   const comum = { podeEditar, eu, aoErro, aoAviso };
   return (
     <div className="config">
       <nav className="config-menu" aria-label="Configurações">
         <h1>Configurações</h1>
-        {GRUPOS.map((g) => (
-          <div key={g.nome} className="config-grupo">
+        {TODOS_GRUPOS.map((g) => (
+          <div key={g.nome} className={g === GRUPO_EQUIPE ? "config-grupo todas" : "config-grupo"}>
             <h2>{g.nome}</h2>
+            <p className="config-escopo">{g === GRUPO_EQUIPE ? "Vale para todas as gerências" : `Da gerência: ${NOME_GERENCIA[gerencia]}`}</p>
             <ul>
               {g.itens.map((s) => (
                 <li key={s.id}>
@@ -95,7 +98,7 @@ export function Configuracoes({ secao, irPara, podeEditar, eu, gerencia, itens, 
       </nav>
       <section className="config-corpo" aria-labelledby="config-titulo">
         <header className="pagina-cabeca">
-          <p className="config-onde">{atual.grupo}</p>
+          <p className="config-onde">{atual.id === "equipe" ? "Equipe, todas as gerências" : `${atual.grupo}, ${NOME_GERENCIA[gerencia]}`}</p>
           <h2 id="config-titulo">{atual.rotulo}</h2>
           <p className="lede">{atual.texto}</p>
         </header>

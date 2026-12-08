@@ -21,6 +21,18 @@ from (values
 ) as v(nome, url, gerencia, financiador, observacao)
 where not exists (select 1 from public.fontes f where f.url = v.url and f.gerencia = v.gerencia);
 
+-- ---------------------------------------------------------------------------- sites de notícias de Meio ambiente
+-- Aparecem em Configurações > Notícias > Sites monitorados, com Meio ambiente selecionado.
+insert into public.fontes (nome, url, tipo, secao, gerencia, ativo, observacao, criado_por)
+select v.nome, v.url, v.tipo, 'atualidade', 'meio_ambiente', true, v.observacao, 'sugestao'
+from (values
+  ('((o))eco', 'https://oeco.org.br/feed/', 'rss', 'Feed conferido em dezembro de 2026. Jornalismo ambiental, com foco em biodiversidade e política ambiental.'),
+  ('Agência Senado', 'https://www12.senado.leg.br/noticias/rss', 'rss', 'Feed geral do Senado; o robô fica só com o que fala de meio ambiente e clima.'),
+  ('Agência Câmara de Notícias', 'https://www.camara.leg.br/noticias/rss/ultimas-noticias', 'rss', 'Endereço não verificado. O robô fica só com o que fala de meio ambiente e clima.'),
+  ('Ministério do Meio Ambiente: notícias', 'https://www.gov.br/mma/pt-br/assuntos/noticias', 'pagina', 'Endereço não verificado.')
+) as v(nome, url, tipo, observacao)
+where not exists (select 1 from public.fontes f where f.url = v.url and f.gerencia = 'meio_ambiente');
+
 -- ---------------------------------------------------------------------------- buscas diárias
 insert into public.buscas (consulta, motor, idioma, secao, gerencia, ativo, criado_por)
 select v.consulta, v.motor, v.idioma, v.secao, v.gerencia, true, 'sugestao'
