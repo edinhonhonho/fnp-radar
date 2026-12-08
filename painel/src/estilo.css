@@ -1146,8 +1146,8 @@ button.chip-g:hover { border-color: var(--marinho); color: var(--marinho); }
 .cidades-form button:disabled { opacity: .45; cursor: default; }
 
 /* "Por que ler": uma nota curta sob o texto, com a cor de destaque da gerência */
-.por-que { display: grid; gap: 2px; margin: 6px 0 0; max-width: 62ch; padding: 10px 14px 11px; border-radius: 10px; background: color-mix(in srgb, var(--acento, var(--amarelo)) 12%, #fff); font-size: var(--t-14); line-height: 1.5; color: var(--texto); }
-.por-que span { font-size: var(--t-12); font-weight: 800; color: color-mix(in srgb, var(--acento, var(--amarelo)) 45%, var(--marinho)); }
+.por-que { display: grid; gap: 2px; margin: 6px 0 0; max-width: 62ch; padding: 10px 14px 11px; border-radius: 10px; background: #e9f0fa; border: 1px solid #cddbef; font-size: var(--t-14); line-height: 1.5; color: var(--texto); }
+.por-que span { font-size: var(--t-12); font-weight: 800; color: var(--azul); }
 
 /* esqueletos: o espaço que o conteúdo vai ocupar, enquanto carrega ou quando não há nada */
 .esq { display: block; border-radius: 8px; background: linear-gradient(90deg, #e6ecf5 25%, #f2f5fa 40%, #e6ecf5 60%); background-size: 300% 100%; animation: brilho-esq 1.5s ease-in-out infinite; }

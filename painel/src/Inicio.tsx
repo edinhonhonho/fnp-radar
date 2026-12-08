@@ -127,7 +127,6 @@ export function Inicio(props: {
       <section className="faixa f-oportunidades" aria-labelledby="faixa-prazos">
         <header className="faixa-cabeca">
           <h2 id="faixa-prazos"><i aria-hidden />Editais e prêmios com prazo mais perto</h2>
-          <button className="botao-texto" onClick={() => irPara("triagem")}>Ver em Oportunidades</button>
         </header>
         {prazos.length === 0 ? (
           <VitrineVazia titulo="Nenhum edital ou prêmio aberto agora" texto="Quando o robô achar uma chamada com prazo, ela aparece aqui, ordenada pelo que fecha primeiro." />
