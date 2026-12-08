@@ -140,17 +140,42 @@ noticias.forEach((n, i) => { n.motivo = MOTIVOS[i] ?? null; });
 // Fotos de capa de demonstração (ilustrações em /demo). Só algumas notícias têm foto, como no dado real.
 [0, 2, 4, 6, 8, 9, 13, 15, 19].forEach((i, k) => { if (noticias[i]) noticias[i].imagem = `/demo/capa-${(k % 6) + 1}.svg`; });
 [0, 2, 6, 10, 11].forEach((i, k) => { if (oportunidades[i]) oportunidades[i].imagem = `/demo/capa-${((k + 3) % 6) + 1}.svg`; });
+// Gerência de Meio ambiente: itens fictícios próprios.
+oportunidades.push(
+  op("edital", "Chamada de projetos de drenagem sustentável para municípios (exemplo)", "Fundo Clima (exemplo)", 38, 5, 1, { temas: ["drenagem_enchentes"], gerencia: "meio_ambiente", imagem: "/demo/capa-2.svg" }),
+  op("edital", "Programa de arborização e áreas verdes urbanas (exemplo)", "Fundação Verde (exemplo)", 61, 4, 2, { temas: ["areas_verdes"], gerencia: "meio_ambiente" }),
+  op("premio", "Prêmio de boas práticas em resíduos sólidos municipais (exemplo)", "Instituto Circular (exemplo)", 25, 4, 3, { temas: ["residuos_saneamento"], gerencia: "meio_ambiente", imagem: "/demo/capa-5.svg" }),
+  op("sinal", "Banco anuncia linha de crédito para adaptação climática em cidades (exemplo)", "Banco Regional (exemplo)", null, 4, 1, { temas: ["financiamento_climatico"], gerencia: "meio_ambiente" }),
+  op("edital", "Apoio técnico a planos municipais de adaptação climática (exemplo)", "Cooperação Internacional (exemplo)", 90, 3, 5, { temas: ["adaptacao_climatica"], gerencia: "meio_ambiente" }),
+);
+noticias.push(
+  nt(4, "federal", "norma", "Conselho aprova nova regra de qualidade do ar com metas para municípios", "A resolução fixa padrões mais rígidos e prevê planos de controle nas regiões metropolitanas.", "gov.br (exemplo)", null, null, ["qualidade_do_ar"], 5, { gerencia: "meio_ambiente", motivo: "Muda o padrão que as prefeituras de regiões metropolitanas precisam cumprir.", imagem: "/demo/capa-3.svg" }),
+  nt(10, "municipal", "imprensa", "Porto Alegre amplia sistema de drenagem após as chuvas do ano passado", "A prefeitura contratou novas casas de bombas e promete concluir 14 obras até o fim do ano.", "Jornal Exemplo", "RS", "Porto Alegre", ["drenagem_enchentes"], 4, { gerencia: "meio_ambiente", motivo: "Mostra o pacote de obras e a fonte dos recursos.", imagem: "/demo/capa-1.svg" }),
+  nt(30, "estadual", "governo", "São Paulo lança programa de arborização para reduzir ilhas de calor", "O programa prevê o plantio de 200 mil árvores em 40 municípios, com apoio técnico do estado.", "Governo de SP (exemplo)", "SP", null, ["areas_verdes", "adaptacao_climatica"], 4, { gerencia: "meio_ambiente", motivo: "Programa estadual que pode servir de modelo para outras prefeituras." }),
+  nt(52, "municipal", "imprensa", "Belo Horizonte inicia coleta seletiva com cooperativas em todas as regionais", "A cobertura passa de 60% para 100% dos bairros e inclui pagamento por serviço às cooperativas.", "Portal Cidade Exemplo", "MG", "Belo Horizonte", ["residuos_saneamento"], 3, { gerencia: "meio_ambiente", motivo: "Exemplo de contratação de cooperativas com pagamento por serviço." }),
+  nt(75, "federal", "imprensa", "Governo federal prepara plano de adaptação climática para cidades costeiras", "O plano deve priorizar municípios com maior risco de inundação e erosão.", "Jornal Exemplo", null, null, ["adaptacao_climatica"], 4, { gerencia: "meio_ambiente", motivo: "Pode definir quais municípios entram na primeira rodada de recursos." }),
+);
+buscas.push(
+  { id: 101, consulta: "edital financiamento adaptação climática municípios", motor: "gemini", idioma: "pt", secao: "oportunidades", gerencia: "meio_ambiente", ativo: true, criado_por: "seed" },
+  { id: 102, consulta: "prefeituras adaptação climática enchentes calor extremo", motor: "google_news", idioma: "pt", secao: "atualidade", gerencia: "meio_ambiente", ativo: true, criado_por: "seed" },
+);
+
 
 
 const perfil: Perfil = {
-  id: 1, texto: "Equipe de mobilidade urbana que trabalha com prefeituras brasileiras. (Texto de demonstração.)",
+  id: 1, gerencia: "mobilidade", texto: "Equipe de mobilidade urbana que trabalha com prefeituras brasileiras. (Texto de demonstração.)",
   nota_minima_resumo: 4, palavras_extras: [], texto_atualidade: REGUA_ATUALIDADE_PADRAO, atualizado_em: iso(dia(-2)), atualizado_por: "edinho@fnp.org.br",
 };
 
+const perfilMA: Perfil = {
+  id: 2, gerencia: "meio_ambiente", texto: "Equipe de meio ambiente que trabalha com prefeituras brasileiras. (Texto de demonstração.)",
+  nota_minima_resumo: 4, palavras_extras: [], texto_atualidade: null, atualizado_em: iso(dia(-2)), atualizado_por: "edinho@fnp.org.br",
+};
+
 const membros: Membro[] = [
-  { email: "edinho@fnp.org.br", nome: "Edinho", papel: "admin", recebe_email: true },
-  { email: "ana@fnp.org.br", nome: "Ana", papel: "membro", ativo: true, recebe_email: true },
-  { email: "caio@fnp.org.br", nome: "Caio", papel: "membro", ativo: true, recebe_email: false },
+  { email: "edinho@fnp.org.br", nome: "Edinho", papel: "admin", recebe_email: true, gerencias: ["mobilidade"] },
+  { email: "ana@fnp.org.br", nome: "Ana", papel: "membro", ativo: true, recebe_email: true, gerencias: ["mobilidade", "meio_ambiente"] },
+  { email: "caio@fnp.org.br", nome: "Caio", papel: "membro", ativo: true, recebe_email: false, gerencias: ["meio_ambiente"] },
   { email: "estagio@fnp.org.br", nome: null, papel: "membro", ativo: false },
 ];
 
@@ -158,6 +183,7 @@ const execucoes: Execucao[] = Array.from({ length: 10 }, (_, i) => ({
   id: 100 - i, iniciado_em: iso(dia(-i)), terminado_em: iso(new Date(dia(-i).getTime() + 9 * 60000)),
   status: i === 3 ? "parcial" : "ok",
   estatisticas: { fontes: 13, fontes_ok: i === 3 ? 11 : 12, buscas: 16, candidatos: 40 - i * 2, triados: 38 - i * 2, novas: (i * 7) % 5, atualidade_novas: 14 - i, atualidade_buscas: 19, duplicadas: i % 3, descartados: 30 - i },
+  gerencia: "mobilidade" as const,
   log: i === 3 ? "Busca [gemini] ... falhou: HTTP 429 (cota do dia)" : "Fim: ok",
 }));
 
@@ -167,7 +193,7 @@ const historico: Historico[] = [
 ];
 
 export const demo = {
-  oportunidades, fontes, buscas, perfil, membros, execucoes, historico, noticias,
+  oportunidades, fontes, buscas, perfil, perfilMA, membros, execucoes, historico, noticias,
   destacar(id: number, destaque: boolean): Noticia {
     const n = noticias.find((x) => x.id === id)!;
     Object.assign(n, { destaque, destacado_por: destaque ? "edinho@fnp.org.br" : null });
@@ -194,7 +220,7 @@ export const demo = {
     else buscas.push({ id: Date.now(), consulta: "", motor: "gemini", idioma: "pt", ativo: true, criado_por: "você", ...b } as Busca);
   },
   removerBusca(id: number) { buscas.splice(buscas.findIndex((x) => x.id === id), 1); },
-  salvarPerfil(p: Partial<Perfil>) { Object.assign(perfil, p, { atualizado_em: new Date().toISOString() }); },
+  salvarPerfil(p: Partial<Perfil>, g?: string) { Object.assign(g === "meio_ambiente" ? perfilMA : perfil, p, { atualizado_em: new Date().toISOString() }); },
   atualizarMembro(email: string, valores: Partial<Membro>) {
     const e = membros.find((x) => x.email === email);
     if (e) Object.assign(e, valores);

@@ -1,3 +1,10 @@
+export type Gerencia = "mobilidade" | "meio_ambiente";
+export const GERENCIAS: Gerencia[] = ["mobilidade", "meio_ambiente"];
+export const NOME_GERENCIA: Record<Gerencia, string> = { mobilidade: "Mobilidade urbana", meio_ambiente: "Meio ambiente" };
+export const CURTO_GERENCIA: Record<Gerencia, string> = { mobilidade: "Mobilidade", meio_ambiente: "Meio ambiente" };
+/** Linhas antigas, sem a coluna preenchida, são da gerência de mobilidade. */
+export const daGerencia = (x: { gerencia?: Gerencia | null }, g: Gerencia) => (x.gerencia ?? "mobilidade") === g;
+
 export type Tipo = "edital" | "premio" | "sinal";
 export type Status = "novo" | "avaliando" | "vai_submeter" | "submetido" | "descartado" | "arquivado";
 
@@ -27,6 +34,7 @@ export interface Oportunidade {
   descoberto_em: string;
   atualizado_em: string;
   imagem?: string | null;
+  gerencia?: Gerencia;
 }
 
 export interface Fonte {
@@ -35,6 +43,7 @@ export interface Fonte {
   url: string;
   tipo: "pagina" | "agregador" | "rss";
   secao?: Secao;
+  gerencia?: Gerencia;
   financiador: string | null;
   ativo: boolean;
   observacao: string | null;
@@ -53,12 +62,14 @@ export interface Busca {
   motor: "gemini" | "google_news" | "ddg" | "camara";
   idioma: "pt" | "en" | "es";
   secao?: Secao;
+  gerencia?: Gerencia;
   ativo: boolean;
   criado_por: string | null;
 }
 
 export interface Perfil {
-  id: 1;
+  id: number;
+  gerencia?: Gerencia;
   texto: string;
   nota_minima_resumo: number;
   palavras_extras: string[];
@@ -76,6 +87,8 @@ export interface Membro {
   /** Ausente enquanto supabase/equipe.sql não for rodado. */
   recebe_email?: boolean;
   foto?: string | null;
+  /** Gerências em que a pessoa está (define de quais e-mails recebe). Ausente enquanto gerencias.sql não rodar. */
+  gerencias?: Gerencia[];
 }
 
 export interface Execucao {
@@ -84,6 +97,7 @@ export interface Execucao {
   terminado_em: string | null;
   status: "rodando" | "ok" | "parcial" | "erro";
   estatisticas: Record<string, number>;
+  gerencia?: Gerencia;
   log: string | null;
 }
 
@@ -184,6 +198,7 @@ export interface Noticia {
   destacado_por: string | null;
   descoberto_em: string;
   imagem?: string | null;
+  gerencia?: Gerencia;
 }
 
 export const ROTULO_CATEGORIA: Record<Categoria, string> = { imprensa: "Imprensa", governo: "Governo", norma: "Leis e normas" };

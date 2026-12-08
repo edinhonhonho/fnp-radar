@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import type { Membro } from "./tipos";
+import { CURTO_GERENCIA, GERENCIAS, NOME_GERENCIA, type Gerencia, type Membro } from "./tipos";
 
 interface Props {
   eu: string;
+  gerenciaAtiva: Gerencia;
   nome?: string | null;
   foto?: string | null;
   membros: Membro[];
@@ -26,14 +27,19 @@ function Rosto({ url, texto }: { url?: string | null; texto: string }) {
 }
 
 // Menu da conta: abre ao passar o mouse, ao focar ou ao clicar na foto. Traz a equipe e o botão de sair.
-export function Conta({ eu, nome, foto, membros, aoMudar, aoErro, aoSair }: Props) {
+export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro, aoSair }: Props) {
   const [aberto, setAberto] = useState(false);
+  const [filtro, setFiltro] = useState<Gerencia | "todas">("todas");
   const fechar = useRef<number | undefined>(undefined);
   const raiz = useRef<HTMLDivElement>(null);
   const souAdmin = membros.some((m) => m.email === eu && m.papel === "admin");
-  const ativos = membros.filter((m) => m.ativo !== false);
+  const todosAtivos = membros.filter((m) => m.ativo !== false);
+  const ativos = todosAtivos.filter((m) => filtro === "todas" || (m.gerencias && m.gerencias.length ? m.gerencias : ["mobilidade"]).includes(filtro));
   const bloqueados = membros.filter((m) => m.ativo === false);
   const euMembro = membros.find((m) => m.email === eu);
+  const semColunaGerencias = membros.length > 0 && membros.every((m) => m.gerencias === undefined);
+  const gerenciasDe = (m: Membro): Gerencia[] => (m.gerencias && m.gerencias.length ? m.gerencias : ["mobilidade"]);
+  const minhasGerencias = euMembro ? gerenciasDe(euMembro) : [gerenciaAtiva];
   const semColunaEmail = !!euMembro && euMembro.recebe_email === undefined;
 
   async function alternarEmail(recebe: boolean) {
@@ -77,6 +83,42 @@ export function Conta({ eu, nome, foto, membros, aoMudar, aoErro, aoSair }: Prop
     }
   }
 
+  // Liga ou desliga uma gerência da pessoa; sempre sobra pelo menos uma.
+  function alternarGerencia(m: Membro, g: Gerencia) {
+    const atuais = gerenciasDe(m);
+    const novas = atuais.includes(g) ? atuais.filter((x) => x !== g) : GERENCIAS.filter((x) => atuais.includes(x) || x === g);
+    if (novas.length === 0) return;
+    mudar(m, { gerencias: novas });
+  }
+
+  function gerenciasDaLinha(m: Membro) {
+    const suas = gerenciasDe(m);
+    if (semColunaGerencias) return null;
+    if (souAdmin && m.ativo !== false) {
+      return (
+        <span className="conta-gerencias" role="group" aria-label={`Gerências de ${m.email}`}>
+          {GERENCIAS.map((g) => (
+            <button
+              key={g}
+              type="button"
+              className={`chip-g g-${g} ${suas.includes(g) ? "ligado" : ""}`}
+              aria-pressed={suas.includes(g)}
+              title={suas.includes(g) && suas.length === 1 ? "Precisa ficar em pelo menos uma gerência" : `${suas.includes(g) ? "Tirar de" : "Colocar em"} ${NOME_GERENCIA[g]}`}
+              onClick={() => alternarGerencia(m, g)}
+            >
+              {CURTO_GERENCIA[g]}
+            </button>
+          ))}
+        </span>
+      );
+    }
+    return (
+      <span className="conta-gerencias">
+        {suas.map((g) => <span key={g} className={`chip-g g-${g} ligado fixo`}>{CURTO_GERENCIA[g]}</span>)}
+      </span>
+    );
+  }
+
   function linha(m: Membro) {
     const euMesmo = m.email === eu;
     return (
@@ -85,6 +127,7 @@ export function Conta({ eu, nome, foto, membros, aoMudar, aoErro, aoSair }: Prop
         <span className="conta-pessoa">
           <span className="membro-nome">{m.nome || m.email.split("@")[0]}{euMesmo ? " (você)" : ""}</span>
           <span className="membro-email">{m.email}</span>
+          {gerenciasDaLinha(m)}
         </span>
         {souAdmin && !euMesmo ? (
           <span className="conta-acoes">
@@ -152,12 +195,29 @@ export function Conta({ eu, nome, foto, membros, aoMudar, aoErro, aoSair }: Prop
             <p className="ajuda">
               {semColunaEmail
                 ? "Um admin precisa rodar supabase/equipe.sql no Supabase para cada pessoa poder escolher."
-                : "Um e-mail por manhã, só nos dias com novidade: oportunidades novas, as notícias mais importantes e um resumo das demais."}
+                : semColunaGerencias
+                  ? "Um e-mail por manhã, só nos dias com novidade."
+                  : minhasGerencias.length > 1
+                    ? "Você está nas duas gerências e recebe dois e-mails por manhã, um de cada, só nos dias com novidade."
+                    : `Um e-mail por manhã da gerência de ${NOME_GERENCIA[minhasGerencias[0]].toLowerCase()}, só nos dias com novidade.`}
             </p>
           </section>
 
           <section className="conta-equipe">
-            <h2>Equipe, {ativos.length} {ativos.length === 1 ? "pessoa" : "pessoas"}</h2>
+            <h2>Equipe, {todosAtivos.length} {todosAtivos.length === 1 ? "pessoa" : "pessoas"}</h2>
+            {!semColunaGerencias && (
+              <div className="conta-filtro" role="tablist" aria-label="Filtrar equipe por gerência">
+                {(["todas", ...GERENCIAS] as const).map((g) => (
+                  <button key={g} role="tab" aria-selected={filtro === g} className={filtro === g ? "atual" : ""} onClick={() => setFiltro(g)}>
+                    {g === "todas" ? "Todas" : CURTO_GERENCIA[g]}
+                    <span>{g === "todas" ? todosAtivos.length : todosAtivos.filter((m) => gerenciasDe(m).includes(g)).length}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {semColunaGerencias && souAdmin && (
+              <p className="ajuda">Rode supabase/gerencias.sql no Supabase para vincular cada pessoa a uma gerência.</p>
+            )}
             <ul className="conta-lista">{ativos.map(linha)}</ul>
             {bloqueados.length > 0 && (
               <details className="conta-bloqueados">
@@ -166,8 +226,8 @@ export function Conta({ eu, nome, foto, membros, aoMudar, aoErro, aoSair }: Prop
               </details>
             )}
             <p className="ajuda">
-              Qualquer pessoa com conta Google @fnp.org.br entra sozinha na equipe no primeiro acesso.
-              {souAdmin ? " Como admin, você pode bloquear o acesso ou dar o papel de admin." : " Só admins bloqueiam pessoas."}
+              Quem entra com conta Google @fnp.org.br começa na gerência de mobilidade.
+              {souAdmin ? " Como admin, você escolhe as gerências de cada pessoa, dá o papel de admin ou bloqueia o acesso." : " Só admins mudam as gerências e o acesso."}
             </p>
           </section>
 

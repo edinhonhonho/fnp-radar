@@ -460,3 +460,34 @@ def test_noticias_do_mesmo_fato_com_titulos_diferentes_sao_juntadas():
     ex = type("E", (), {"info": lambda *x, **k: None, "estat": defaultdict(int)})()
     assert unificar_repetidas(banco, ex, date(2026, 12, 6)) == 1
     assert [n["id"] for n in banco.t["noticias"]] == [1, 3] and banco.t["noticias"][0]["ocorrencias"] == 2
+
+
+def test_email_vai_so_para_quem_e_da_gerencia_e_quem_esta_nas_duas_recebe_os_dois():
+    from radar import resumo
+
+    class Banco:
+        def selecionar(self, tabela, params=None, limite=10000):
+            return [
+                {"email": "a@fnp.org.br", "gerencias": ["mobilidade"], "recebe_email": True},
+                {"email": "b@fnp.org.br", "gerencias": ["meio_ambiente"], "recebe_email": True},
+                {"email": "c@fnp.org.br", "gerencias": ["mobilidade", "meio_ambiente"], "recebe_email": True},
+                {"email": "d@fnp.org.br", "gerencias": ["mobilidade", "meio_ambiente"], "recebe_email": False},
+                {"email": "e@fnp.org.br", "gerencias": None, "recebe_email": True},
+            ]
+
+    cfg = type("C", (), {"resumo_para": []})()
+    assert resumo.destinatarios(cfg, Banco(), "mobilidade")[0] == ["a@fnp.org.br", "c@fnp.org.br", "e@fnp.org.br"]
+    assert resumo.destinatarios(cfg, Banco(), "meio_ambiente")[0] == ["b@fnp.org.br", "c@fnp.org.br"]
+
+
+def test_cada_gerencia_tem_seus_links_vistos_e_suas_palavras():
+    from radar import atualidade, gerencias
+
+    assert gerencias.prefixar("abc", "mobilidade") == "abc" and gerencias.prefixar("abc", "meio_ambiente") == "ma:abc"
+    atualidade._GERENCIA = "meio_ambiente"
+    try:
+        assert atualidade._sobre_mobilidade("Prefeitura amplia arborização contra ilhas de calor")
+        assert not atualidade._sobre_mobilidade("Novo corredor de ônibus abre em Curitiba")
+    finally:
+        atualidade._GERENCIA = "mobilidade"
+    assert atualidade._sobre_mobilidade("Novo corredor de ônibus abre em Curitiba")

@@ -14,6 +14,8 @@ from email.message import EmailMessage
 
 import httpx
 
+from .gerencias import AREA, NOMES
+
 log = logging.getLogger("radar")
 
 ROTULO_TIPO = {"edital": "Edital", "premio": "Prêmio", "sinal": "Sinal"}
@@ -57,7 +59,7 @@ def dividir_noticias(noticias: list[dict]) -> tuple[list[dict], list[dict]]:
 
 # ---------------------------------------------------------------------------------------------- resumo das outras
 
-PROMPT_RESUMO = """Você escreve o fim de um e-mail diário para a equipe de mobilidade da FNP (Frente Nacional de Prefeitas e Prefeitos).
+PROMPT_RESUMO = """Você escreve o fim de um e-mail diário para a equipe de {area} da FNP (Frente Nacional de Prefeitas e Prefeitos).
 Abaixo estão as notícias de hoje que NÃO são urgentes. Resuma o dia em 3 a 5 frases curtas, em português, cada uma juntando
 notícias parecidas (ex.: "Três capitais mexeram em tarifa: ..."). Cite cidades e estados. Não use adjetivos de opinião,
 não invente nada e não repita títulos inteiros.
@@ -69,7 +71,7 @@ NOTÍCIAS:
 """
 
 
-def resumir_outras(cliente: httpx.Client | None, cfg, outras: list[dict]) -> list[str]:
+def resumir_outras(cliente: httpx.Client | None, cfg, outras: list[dict], gerencia: str = "mobilidade") -> list[str]:
     """Pede à IA um resumo em poucas frases. Se a IA falhar, devolve os títulos mais importantes."""
     if not outras:
         return []
@@ -84,7 +86,7 @@ def resumir_outras(cliente: httpx.Client | None, cfg, outras: list[dict]) -> lis
         for n in outras[:40]
     )
     try:
-        r = chamar_llm(cliente, cfg.llm_base_url, cfg.llm_key, cfg.modelo_triagem, PROMPT_RESUMO.format(lista=lista), tentativas=2)
+        r = chamar_llm(cliente, cfg.llm_base_url, cfg.llm_key, cfg.modelo_triagem, PROMPT_RESUMO.format(lista=lista, area=AREA.get(gerencia, AREA["mobilidade"])), tentativas=2)
     except ErroLLM as e:
         log.warning("Resumo das notícias falhou, uso os títulos: %s", e)
         return reserva
@@ -95,7 +97,11 @@ def resumir_outras(cliente: httpx.Client | None, cfg, outras: list[dict]) -> lis
 
 # ---------------------------------------------------------------------------------------------- textos
 
-def assunto(oportunidades: list[dict], ler_hoje: list[dict], outras: list[dict], hoje: date) -> str:
+def rotulo(gerencia: str = "mobilidade") -> str:
+    return "Radar meio ambiente" if gerencia == "meio_ambiente" else "Radar mobilidade"
+
+
+def assunto(oportunidades: list[dict], ler_hoje: list[dict], outras: list[dict], hoje: date, gerencia: str = "mobilidade") -> str:
     partes = []
     if oportunidades:
         partes.append(f"{len(oportunidades)} {'oportunidade nova' if len(oportunidades) == 1 else 'oportunidades novas'}")
@@ -103,14 +109,14 @@ def assunto(oportunidades: list[dict], ler_hoje: list[dict], outras: list[dict],
         partes.append(f"{len(ler_hoje)} {'notícia para ler hoje' if len(ler_hoje) == 1 else 'notícias para ler hoje'}")
     if not partes and outras:
         partes.append(f"{len(outras)} {'notícia' if len(outras) == 1 else 'notícias'}")
-    return f"Radar mobilidade, {hoje.day} de {MESES[hoje.month - 1]}: " + ", ".join(partes)
+    return f"{rotulo(gerencia)}, {hoje.day} de {MESES[hoje.month - 1]}: " + ", ".join(partes)
 
 
-def markdown(itens: list[dict], estat: dict, noticias: list[dict] | None = None) -> str:
+def markdown(itens: list[dict], estat: dict, noticias: list[dict] | None = None, gerencia: str = "mobilidade") -> str:
     noticias = noticias or []
     ler_hoje, outras = dividir_noticias(noticias)
     linhas = [
-        "## Radar mobilidade",
+        f"## {rotulo(gerencia)}",
         "",
         f"Fontes verificadas: {estat.get('fontes_ok', 0)}/{estat.get('fontes', 0)} · "
         f"candidatos avaliados: {estat.get('triados', 0)} · novas oportunidades: {estat.get('novas', 0)} · "
@@ -184,8 +190,9 @@ def _prazo_etiqueta(iso: str | None, hoje: date) -> str:
 
 
 def html_email(itens: list[dict], painel_url: str, noticias: list[dict] | None = None, frases: list[str] | None = None,
-               hoje: date | None = None) -> str:
+               hoje: date | None = None, gerencia: str = "mobilidade") -> str:
     hoje = hoje or date.today()
+    rot = rotulo(gerencia)
     noticias = noticias or []
     frases = frases or []
     ler_hoje, outras = dividir_noticias(noticias)
@@ -249,8 +256,8 @@ def html_email(itens: list[dict], painel_url: str, noticias: list[dict] | None =
     logo = (f'<img src="{html.escape(base)}/marca/fnp-logo-email.png" width="132" height="35" alt="FNP" '
             f'style="display:block;border:0;width:132px;height:auto">') if base else f'<b style="font:800 18px {FONTE};color:{MARINHO}">FNP</b>'
     botao = (f'<a href="{html.escape(base)}" style="display:inline-block;padding:12px 22px;border-radius:99px;background:{MARINHO};'
-             f'color:#ffffff;font:700 14px {FONTE};text-decoration:none">Abrir o Radar mobilidade</a>') if base else ""
-    rodape = ("Você recebe este e-mail por ser da equipe do Radar mobilidade. Para parar, abra o painel, clique na sua foto "
+             f'color:#ffffff;font:700 14px {FONTE};text-decoration:none">Abrir o {rot}</a>') if base else ""
+    rodape = (f"Você recebe este e-mail por ser da equipe do {rot}. Para parar, abra o painel, clique na sua foto "
               "no canto de cima e desligue “Receber o e-mail diário”.")
     dia_semana = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"][hoje.weekday()]
     data = f"{dia_semana}, {hoje.day} de {MESES[hoje.month - 1]}"
@@ -259,7 +266,7 @@ def html_email(itens: list[dict], painel_url: str, noticias: list[dict] | None =
               f'<td width="15%" style="height:5px;background:{AMARELO};font-size:0;line-height:0">&nbsp;</td>'
               f'<td width="15%" style="height:5px;background:{VERDE};font-size:0;line-height:0;border-radius:0 12px 0 0">&nbsp;</td></tr></table>')
     return f"""<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<meta name="color-scheme" content="light"><title>Radar mobilidade</title>
+<meta name="color-scheme" content="light"><title>{rot}</title>
 <style>@media (max-width:480px){{.px{{padding-left:16px!important;padding-right:16px!important}}.sem-cel{{display:none!important}}}}</style></head>
 <body style="margin:0;padding:0;background:{FUNDO}">
 <div style="display:none;max-height:0;overflow:hidden">{html.escape(chamada)}</div>
@@ -269,7 +276,7 @@ def html_email(itens: list[dict], painel_url: str, noticias: list[dict] | None =
 <tr><td class="px" style="padding:22px 32px 0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td valign="middle">{logo}</td>
-<td align="right" valign="middle" style="font:700 13px/1.3 {FONTE};color:{MARINHO}">Radar mobilidade<br><span style="font-weight:400;color:{TEXTO_2}">{data}</span></td>
+<td align="right" valign="middle" style="font:700 13px/1.3 {FONTE};color:{MARINHO}">{rot}<br><span style="font-weight:400;color:{TEXTO_2}">{data}</span></td>
 </tr></table></td></tr>
 <tr><td class="px" style="padding:26px 32px 4px;border-bottom:1px solid {LINHA}">
 <div style="font:800 24px/1.3 {FONTE};color:{MARINHO};padding-bottom:22px">{html.escape(chamada)}</div></td></tr>
@@ -289,26 +296,38 @@ def escrever_resumo_actions(texto: str) -> None:
 
 # ---------------------------------------------------------------------------------------------- envio
 
-def destinatarios(cfg, banco) -> tuple[list[str], str]:
-    """Quem recebe: RESUMO_PARA, se estiver preenchido; senão, os membros ativos que não desligaram o e-mail."""
+def destinatarios(cfg, banco, gerencia: str = "mobilidade") -> tuple[list[str], str]:
+    """Quem recebe o e-mail desta gerência: RESUMO_PARA, se estiver preenchido; senão, os membros ativos que
+    pertencem à gerência e não desligaram o e-mail. Quem é das duas gerências recebe os dois e-mails."""
     if cfg.resumo_para:
         return cfg.resumo_para, "lista RESUMO_PARA"
+    base = {"select": "email,gerencias,recebe_email", "ativo": "is.true"}
     try:
-        linhas = banco.selecionar("membros", {"select": "email", "ativo": "is.true", "recebe_email": "is.true"})
-        return sorted({lin["email"] for lin in linhas if lin.get("email")}), "membros da equipe"
+        linhas = banco.selecionar("membros", base)
     except httpx.HTTPStatusError:
-        # Banco sem a coluna recebe_email (equipe.sql ainda não rodado): manda para todos os ativos.
-        linhas = banco.selecionar("membros", {"select": "email", "ativo": "is.true"})
-        return sorted({lin["email"] for lin in linhas if lin.get("email")}), "membros da equipe (rode supabase/equipe.sql para cada um poder desligar)"
+        # Banco sem as colunas novas (equipe.sql e gerencias.sql ainda não rodados): vai o que der.
+        try:
+            linhas = banco.selecionar("membros", {"select": "email,recebe_email", "ativo": "is.true"})
+        except httpx.HTTPStatusError:
+            linhas = banco.selecionar("membros", {"select": "email", "ativo": "is.true"})
+    para = set()
+    for lin in linhas:
+        if not lin.get("email") or lin.get("recebe_email") is False:
+            continue
+        # Sem a coluna "gerencias" (ou vazia), a pessoa conta como da gerência de mobilidade.
+        suas = lin.get("gerencias") or ["mobilidade"]
+        if gerencia in suas:
+            para.add(lin["email"])
+    return sorted(para), f"membros da gerência de {NOMES.get(gerencia, gerencia).lower()}"
 
 
-def enviar_email(cfg, para: list[str], assunto_txt: str, texto: str, corpo_html: str) -> bool:
+def enviar_email(cfg, para: list[str], assunto_txt: str, texto: str, corpo_html: str, gerencia: str = "mobilidade") -> bool:
     if not (cfg.smtp_usuario and cfg.smtp_senha and para):
         return False
     msg = EmailMessage()
     msg["Subject"] = assunto_txt
     remetente = getattr(cfg, "smtp_remetente", "") or cfg.smtp_usuario
-    msg["From"] = f"Radar mobilidade <{remetente}>"
+    msg["From"] = f"{rotulo(gerencia)} <{remetente}>"
     # Os endereços vão em cópia oculta: ninguém vê a lista da equipe nem responde para todos.
     msg["To"] = remetente
     msg["Bcc"] = ", ".join(para)

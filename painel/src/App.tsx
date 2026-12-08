@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { api, MODO_DEMO, sb } from "./api";
+import { api, definirGerencia, MODO_DEMO, sb } from "./api";
 import { Configuracoes, SECOES_CONFIG, type SecaoConfig } from "./Configuracoes";
 import { Detalhe } from "./Detalhe";
 import { Conta } from "./Conta";
 import { Login } from "./Login";
-import { Paleta, type Destino } from "./Paleta";
 import { Sinais } from "./Sinais";
 import { Atualidade } from "./Atualidade";
 import { Inicio } from "./Inicio";
 import { FILTROS_PADRAO, Triagem, type FiltrosTriagem } from "./Triagem";
-import type { Execucao, Membro, Noticia, Oportunidade } from "./tipos";
+import { CURTO_GERENCIA, daGerencia, GERENCIAS, NOME_GERENCIA, type Execucao, type Gerencia, type Membro, type Noticia, type Oportunidade } from "./tipos";
 
 type Tela = "inicio" | "triagem" | "sinais" | "atualidade" | "config";
 // Menu de cima: Oportunidades e Notícias são os dois círculos; Sinais é a interseção
@@ -66,6 +65,16 @@ function lerEndereco(): { tela: Tela; secao: SecaoConfig } {
   return { tela: TELAS.some((t) => t.id === a) ? (a as Tela) : "inicio", secao };
 }
 
+const CHAVE_GERENCIA = "radar.gerencia";
+function gerenciaGuardada(): Gerencia | null {
+  try {
+    const g = localStorage.getItem(CHAVE_GERENCIA);
+    return GERENCIAS.includes(g as Gerencia) ? (g as Gerencia) : null;
+  } catch {
+    return null;
+  }
+}
+
 function telaDoEndereco(): Tela {
   return lerEndereco().tela;
 }
@@ -94,18 +103,18 @@ export default function App() {
 
 function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: string | null }) {
   const [tela, setTela] = useState<Tela>(telaDoEndereco);
-  const [itens, setItens] = useState<Oportunidade[]>([]);
-  const [noticias, setNoticias] = useState<Noticia[] | null>([]);
+  const [todosItens, setItens] = useState<Oportunidade[]>([]);
+  const [todasNoticias, setNoticias] = useState<Noticia[] | null>([]);
+  const [todasExecucoes, setExecucoes] = useState<Execucao[]>([]);
+  const [gerencia, setGerencia] = useState<Gerencia | null>(gerenciaGuardada);
   const [membros, setMembros] = useState<Membro[]>([]);
   // Só admins mudam alguma coisa; o banco também barra quem não é admin
-  const [execucoes, setExecucoes] = useState<Execucao[]>([]);
   const [carregado, setCarregado] = useState(false);
   const [semAcesso, setSemAcesso] = useState(false);
   const [gaveta, setGaveta] = useState<number | null>(null);
   const [selecionado, setSelecionado] = useState<number | null>(null);
   const [filtros, setFiltros] = useState<FiltrosTriagem>(FILTROS_PADRAO);
   const [horizonte, setHorizonte] = useState(120);
-  const [paleta, setPaleta] = useState(false);
   const [toast, setToast] = useState<{ texto: string; erro?: boolean } | null>(null);
   const prefixoG = useRef(0);
 
@@ -136,6 +145,20 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
       });
   }, [erro]);
 
+  // Sem escolha guardada, abre na primeira gerência da pessoa (ou mobilidade).
+  const minhas = membros.find((m) => m.email.toLowerCase() === eu.toLowerCase())?.gerencias;
+  const gerenciaAtiva: Gerencia = gerencia ?? minhas?.[0] ?? "mobilidade";
+  definirGerencia(gerenciaAtiva);
+  const trocarGerencia = useCallback((g: Gerencia) => {
+    setGerencia(g);
+    setSelecionado(null);
+    setGaveta(null);
+    try { localStorage.setItem(CHAVE_GERENCIA, g); } catch { /* sem armazenamento: vale só até recarregar */ }
+  }, []);
+  const itens = useMemo(() => todosItens.filter((o) => daGerencia(o, gerenciaAtiva)), [todosItens, gerenciaAtiva]);
+  const noticias = useMemo(() => (todasNoticias ? todasNoticias.filter((n) => daGerencia(n, gerenciaAtiva)) : todasNoticias), [todasNoticias, gerenciaAtiva]);
+  const execucoes = useMemo(() => todasExecucoes.filter((x) => daGerencia(x, gerenciaAtiva)), [todasExecucoes, gerenciaAtiva]);
+
   const [secao, setSecao] = useState<SecaoConfig>(() => lerEndereco().secao);
   useEffect(() => {
     const ir = () => {
@@ -159,11 +182,6 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
 
   useEffect(() => {
     function tecla(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setPaleta((p) => !p);
-        return;
-      }
       const alvo = e.target as HTMLElement;
       if (alvo.closest("input, textarea, select")) return;
       if (e.key === "Escape") setGaveta(null);
@@ -195,8 +213,6 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
   const abertas = useMemo(() => itens.filter((o) => o.tipo !== "sinal" && ["novo", "avaliando", "vai_submeter"].includes(o.status)), [itens]);
   const novasTriagem = abertas.filter((o) => o.status === "novo").length;
 
-  const destinos: Destino[] = TELAS.map((t) => ({ rotulo: `Ir para ${t.rotulo}`, dica: `g ${t.tecla}`, acao: () => irPara(t.id) }));
-
   if (semAcesso) {
     return <Login semAcesso email={eu} aoSair={() => sb?.auth.signOut()} />;
   }
@@ -204,13 +220,13 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
   const itemGaveta = itens.find((o) => o.id === gaveta) ?? null;
 
   return (
-    <div className="moldura">
+    <div className="moldura" data-gerencia={gerenciaAtiva}>
       <a className="pular" href="#conteudo">Pular para o conteúdo</a>
       <header className="topo">
         <div className="marca">
           <a href="#inicio" className="marca-link" onClick={(e) => { e.preventDefault(); irPara("inicio"); }}>
             <img src="/marca/fnp-simbolo-negativo.svg" alt="FNP" />
-            <span>Radar mobilidade</span>
+            <span>Radar</span>
           </a>
         </div>
         <nav aria-label="Seções" className="abas-topo">
@@ -236,9 +252,20 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
           })}
         </nav>
         <div className="topo-fim">
-          <button className="atalho-paleta" onClick={() => setPaleta(true)}>
-            <span>Procurar</span> <kbd>Ctrl K</kbd>
-          </button>
+          <div className="troca-gerencia" role="radiogroup" aria-label="Gerência">
+            {GERENCIAS.map((g) => (
+              <button
+                key={g}
+                role="radio"
+                aria-checked={g === gerenciaAtiva}
+                className={`g-${g} ${g === gerenciaAtiva ? "atual" : ""}`}
+                title={NOME_GERENCIA[g]}
+                onClick={() => trocarGerencia(g)}
+              >
+                {CURTO_GERENCIA[g]}
+              </button>
+            ))}
+          </div>
           <a
             href="#config"
             className={`botao-config ${tela === "config" ? "atual" : ""}`}
@@ -255,7 +282,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
             <span>Configurações</span>
           </a>
           <Conta
-            eu={eu} nome={nome} foto={foto} membros={membros}
+            eu={eu} gerenciaAtiva={gerenciaAtiva} nome={nome} foto={foto} membros={membros}
             aoMudar={carregarMembros} aoErro={erro}
             aoSair={() => (sb ? sb.auth.signOut() : aviso("No modo demonstração não há sessão para encerrar."))}
           />
@@ -290,7 +317,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
               <Atualidade noticias={noticias} setNoticias={(fn) => setNoticias((l) => (l ? fn(l) : l))} podeEditar={podeEditar} aoErro={erro} />
             )}
             {tela === "config" && (
-              <Configuracoes secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} itens={itens} aoErro={erro} aoAviso={aviso} />
+              <Configuracoes key={gerenciaAtiva} secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} itens={itens} aoErro={erro} aoAviso={aviso} />
             )}
           </>
         )}
@@ -304,8 +331,6 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
           </aside>
         </div>
       )}
-
-      <Paleta aberta={paleta} fechar={() => setPaleta(false)} itens={itens} destinos={destinos} aoAbrir={(o) => { if (tela === "triagem") setSelecionado(o.id); else setGaveta(o.id); }} />
 
       {toast && (
         <div className={`toast ${toast.erro ? "erro" : ""}`} role={toast.erro ? "alert" : "status"}>

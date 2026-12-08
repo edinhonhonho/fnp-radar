@@ -18,6 +18,10 @@ from bs4 import BeautifulSoup
 
 from . import coleta
 from .dedup import titulos_parecidos
+from .gerencias import REGUA_MEIO_AMBIENTE, TEMAS_TODOS, prefixar
+from .gerencias import filtro as filtro_gerencia
+from .gerencias import TEMAS as TEMAS_GER
+from .gerencias import TERMOS as TERMOS_GER
 from .triagem import TEMAS, ErroConfigLLM, ErroLLM, chamar_llm
 from .db import inserir_tolerante
 from .util import BloqueadoPorRobots, baixar, imagem_da_pagina, imagem_valida, limpar_espacos, normalizar_titulo, url_canonica
@@ -103,9 +107,18 @@ ITENS:
 """
 
 
+# A gerência que está rodando agora (o robô roda uma de cada vez); define palavras, régua padrão e "já vistos".
+_GERENCIA = "mobilidade"
+REGUAS_PADRAO = {"mobilidade": None, "meio_ambiente": REGUA_MEIO_AMBIENTE}  # a de mobilidade é REGUA_PADRAO, definida acima
+
+
 def chave_vista(url: str) -> str:
-    """Os links já avaliados aqui são guardados separados dos de oportunidades."""
-    return "n:" + hashlib.sha1(url_canonica(url).encode("utf-8")).hexdigest()
+    """Os links já avaliados aqui são guardados separados dos de oportunidades e de cada gerência."""
+    return "n:" + prefixar(hashlib.sha1(url_canonica(url).encode("utf-8")).hexdigest(), _GERENCIA)
+
+
+def regua_padrao(gerencia: str | None = None) -> str:
+    return REGUAS_PADRAO.get(gerencia or _GERENCIA) or REGUA_PADRAO
 
 
 def tirar_veiculo(titulo: str, veiculo: str | None) -> str:
@@ -169,7 +182,8 @@ def mesma_noticia(a: dict, b: dict) -> bool:
 
 
 def _sobre_mobilidade(texto: str) -> bool:
-    return coleta._tem(texto, TERMOS_MOBILIDADE)
+    """Pré-filtro por palavras da gerência que está rodando (o nome ficou de quando só havia mobilidade)."""
+    return coleta._tem(texto, TERMOS_GER.get(_GERENCIA, TERMOS_MOBILIDADE))
 
 
 def _imagem_do_item(e, link: str) -> str | None:
@@ -260,7 +274,7 @@ def validar(bruto: dict) -> dict:
         "escopo": escopo,
         "uf": uf if uf in UFS else None,
         "municipio": municipio if municipio and municipio.lower() not in ("null", "none") else None,
-        "temas": [t for t in (bruto.get("temas") or []) if t in TEMAS],
+        "temas": [t for t in (bruto.get("temas") or []) if t in TEMAS_TODOS],
         "nota": nota,
         "motivo": limpar_espacos(str(bruto.get("motivo") or ""))[:240] or None,
     }
@@ -271,16 +285,16 @@ _COLUNAS_AUSENTES: set[str] = set()
 
 def _inserir_noticia(banco, nova: dict, ex) -> None:
     """Grava a notícia. Se o banco ainda não tem as colunas motivo ou imagem, grava sem elas."""
-    inserir_tolerante(banco, "noticias", nova, ("motivo", "imagem"), _COLUNAS_AUSENTES, ex.info, retornar=False)
+    inserir_tolerante(banco, "noticias", nova, ("motivo", "imagem", "gerencia"), _COLUNAS_AUSENTES, ex.info, retornar=False)
 
 
-def classificar_lote(cliente: httpx.Client, cfg, lote: list[dict], hoje: str, regua: str | None = None) -> dict[str, dict]:
+def classificar_lote(cliente: httpx.Client, cfg, lote: list[dict], hoje: str, regua: str | None = None, gerencia: str | None = None) -> dict[str, dict]:
     partes = [
         f"--- id: {i['id']}\nURL: {i['url']}\nVeículo: {i.get('veiculo') or '(não informado)'}\n"
         f"Título: {i['titulo']}\nTexto: {i.get('texto') or '(sem texto)'}\n"
         for i in lote
     ]
-    prompt = INSTRUCOES.format(regua=(regua or "").strip() or REGUA_PADRAO, hoje=hoje, temas=", ".join(sorted(TEMAS)), itens="\n".join(partes))
+    prompt = INSTRUCOES.format(regua=(regua or "").strip() or regua_padrao(gerencia), hoje=hoje, temas=", ".join(sorted(TEMAS_GER.get(gerencia or _GERENCIA, TEMAS))), itens="\n".join(partes))
     resposta = chamar_llm(cliente, cfg.llm_base_url, cfg.llm_key, cfg.modelo_triagem, prompt)
     itens = resposta.get("itens") if isinstance(resposta, dict) else resposta
     saida = {}
@@ -292,13 +306,13 @@ def classificar_lote(cliente: httpx.Client, cfg, lote: list[dict], hoje: str, re
     return saida
 
 
-def unificar_repetidas(banco, ex, hoje: date, seco: bool = False) -> int:
+def unificar_repetidas(banco, ex, hoje: date, seco: bool = False, gerencia: str = "mobilidade") -> int:
     """Junta notícias já guardadas que contam o mesmo fato: fica a marcada como destaque, ou a de maior nota,
     ou a mais antiga; as outras somam em "ocorrencias" e saem da lista."""
     desde = (hoje - timedelta(days=14)).isoformat()
     try:
         linhas = banco.selecionar(
-            "noticias", {"select": "id,titulo,resumo,nota,destaque,ocorrencias,descoberto_em", "descoberto_em": f"gte.{desde}", "order": "descoberto_em.asc"},
+            "noticias", {"select": "id,titulo,resumo,nota,destaque,ocorrencias,descoberto_em", "descoberto_em": f"gte.{desde}", "order": "descoberto_em.asc", **filtro_gerencia(gerencia)},
             limite=5000,
         )
     except httpx.HTTPStatusError:
@@ -334,9 +348,11 @@ def eh_governo(url: str, veiculo: str | None) -> bool:
     return ".gov.br" in url or ".leg.br" in url or "gov.br" in v or v.startswith(("prefeitura", "governo", "ministério", "secretaria", "detran"))
 
 
-def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date, fontes: list[dict] | None = None, regua: str | None = None) -> list[dict]:
+def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date, fontes: list[dict] | None = None, regua: str | None = None, gerencia: str = "mobilidade") -> list[dict]:
     """Coleta e classifica as notícias do dia e devolve as que foram guardadas.
     `ex` é a Execucao de principal.py (log e estatísticas)."""
+    global _GERENCIA
+    _GERENCIA = gerencia
     fontes = fontes or []
     guardadas: list[dict] = []
     if not buscas and not fontes:
@@ -344,10 +360,10 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
         return guardadas
     desde = (hoje - timedelta(days=21)).isoformat()
     recentes = banco.selecionar(
-        "noticias", {"select": "id,url_canonica,titulo,titulo_normalizado,resumo,ocorrencias", "descoberto_em": f"gte.{desde}"},
+        "noticias", {"select": "id,url_canonica,titulo,titulo_normalizado,resumo,ocorrencias", "descoberto_em": f"gte.{desde}", **filtro_gerencia(gerencia)},
         limite=20000,
     )
-    unificar_repetidas(banco, ex, hoje, cfg.seco)
+    unificar_repetidas(banco, ex, hoje, cfg.seco, gerencia)
     vistos = {v["url_hash"] for v in banco.selecionar("vistos", {"select": "url_hash", "url_hash": "like.n:*"}, limite=200000)}
     por_url = {n["url_canonica"]: n for n in recentes}
 
@@ -380,7 +396,7 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
                 achados = buscar_camara(cliente, busca["consulta"], hoje - timedelta(days=7))
             else:
                 achados = coleta.buscar_google_news(cliente, busca["consulta"], busca.get("idioma", "pt"))
-                achados = [c for c in achados if coleta._tem(c.texto, TERMOS_MOBILIDADE)]
+                achados = [c for c in achados if _sobre_mobilidade(c.texto)]
             ex.estat["atualidade_buscas"] += 1
             ex.info("Atualidade [%s] %s: %d resultados", busca["motor"], busca["consulta"], len(achados))
             candidatos += achados
@@ -424,7 +440,7 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
     for inicio in range(0, len(fila), cfg.lote_atualidade):
         lote = fila[inicio: inicio + cfg.lote_atualidade]
         try:
-            resultado = classificar_lote(cliente, cfg, lote, hoje.isoformat(), regua)
+            resultado = classificar_lote(cliente, cfg, lote, hoje.isoformat(), regua, _GERENCIA)
         except ErroConfigLLM as e:
             ex.erro("Atualidade parada: o modelo recusou a chamada. %s", str(e)[:300])
             break
@@ -461,6 +477,7 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
                 "nota": r["nota"],
                 "motivo": r.get("motivo"),
                 "imagem": item.get("imagem") or imagem_da_pagina(cliente, item["url"]) or "",
+                "gerencia": gerencia,
                 "origem": item["origem"],
                 "consulta": item["consulta"],
                 "ocorrencias": item["ocorrencias"],

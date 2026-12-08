@@ -20,9 +20,12 @@ TEMAS = {
     "transporte_coletivo", "seguranca_viaria", "mobilidade_ativa", "clima_transporte", "eletromobilidade",
     "dados_tecnologia", "planejamento_urbano", "logistica_urbana", "clima_cidades", "outro",
 }
+from .gerencias import AREA, PERGUNTA_SINAL, TEMAS_TODOS
+from .gerencias import TEMAS as TEMAS_GER
+
 ABRANGENCIAS = {"brasil", "america_latina", "sul_global", "global", "outro_pais", "indefinida"}
 
-INSTRUCOES = """Você faz a triagem de oportunidades de financiamento para uma equipe de mobilidade urbana.
+INSTRUCOES = """Você faz a triagem de oportunidades de financiamento para uma equipe de {area}.
 
 PERFIL DA EQUIPE (use como régua para a nota):
 {perfil}
@@ -49,7 +52,7 @@ Regras:
 - "premio": prêmio ou reconhecimento com inscrição.
 - "sinal": um FINANCIADOR (fundação, banco de desenvolvimento, empresa, governo como financiador, organismo internacional) anuncia
   programa, fundo ou linha de crédito novo, rodada futura, nova cidade-alvo, parceria ou compromisso de investimento em cidades,
-  ainda sem inscrição aberta. A pergunta é: alguém vai pôr dinheiro em mobilidade ou clima urbano?
+  ainda sem inscrição aberta. A pergunta é: {pergunta}
 - "nenhum": página genérica, licitação de compra pública, vaga de emprego, evento sem financiamento, e também notícia de
   política pública sem financiador (lei, obra, tarifa, dado de trânsito, ação de prefeitura): essas vão para outra seção.
 - Nota 5 = encaixe perfeito no perfil e aberto; 4 = forte; 3 = vale olhar; 2 = periférico; 0-1 = irrelevante.
@@ -156,7 +159,7 @@ def validar_item(bruto: dict) -> dict:
     except (TypeError, ValueError):
         nota = 0
     elegiveis = [e for e in (bruto.get("elegiveis") or []) if e in ELEGIVEIS]
-    temas = [t for t in (bruto.get("temas") or []) if t in TEMAS]
+    temas = [t for t in (bruto.get("temas") or []) if t in TEMAS_TODOS]
     abr = bruto.get("abrangencia")
     vmin, vmax = _num(bruto.get("valor_min")), _num(bruto.get("valor_max"))
     if vmin and vmax and vmin > vmax:
@@ -180,13 +183,15 @@ def validar_item(bruto: dict) -> dict:
     }
 
 
-def triar_lote(cliente: httpx.Client, cfg, perfil: str, lote: list[dict], hoje: str) -> dict[str, dict]:
+def triar_lote(cliente: httpx.Client, cfg, perfil: str, lote: list[dict], hoje: str, gerencia: str = "mobilidade") -> dict[str, dict]:
     prompt = INSTRUCOES.format(
+        area=AREA.get(gerencia, AREA["mobilidade"]),
+        pergunta=PERGUNTA_SINAL.get(gerencia, PERGUNTA_SINAL["mobilidade"]),
         perfil=perfil,
         hoje=hoje,
         elegiveis=", ".join(sorted(ELEGIVEIS)),
         abrangencias=", ".join(sorted(ABRANGENCIAS)),
-        temas=", ".join(sorted(TEMAS)),
+        temas=", ".join(sorted(TEMAS_GER.get(gerencia, TEMAS))),
         itens=_montar_itens(lote),
     )
     resposta = chamar_llm(cliente, cfg.llm_base_url, cfg.llm_key, cfg.modelo_triagem, prompt)

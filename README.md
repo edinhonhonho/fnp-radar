@@ -131,3 +131,14 @@ O agendamento do GitHub Actions não garante horário e pode atrasar horas. Por 
 às 7h17 de Brasília (`supabase/agendamento.sql`, com um token do GitHub guardado no Vault). O GitHub ainda tenta às 7h17,
 8h17, 9h17 e 11h17 como reserva; cada tentativa confere se a rodada do dia já aconteceu e, se sim, não faz nada.
 
+
+
+## Duas gerências
+
+O radar atende a Gerência de Mobilidade Urbana e a Gerência de Meio Ambiente. No cabeçalho há um botão para trocar entre elas; a escolha fica guardada no navegador.
+
+- Cada gerência tem as próprias oportunidades, notícias, sites, buscas diárias e régua. Tudo o que já existia é da gerência de mobilidade.
+- O robô roda uma vez para cada gerência (`python -m radar` roda as duas; `--gerencia meio_ambiente` roda só uma).
+- Cada pessoa da equipe é vinculada a uma ou às duas gerências em Conta e equipe (só admins mudam). O e-mail diário de cada gerência vai só para quem está nela; quem está nas duas recebe os dois.
+- Para ativar: rode `supabase/imagens.sql` e depois `supabase/gerencias.sql` no SQL Editor. Sem o segundo, o robô segue só com mobilidade, como antes.
+- Um mesmo endereço de site só pode estar numa gerência (a lista de sites não repete endereços).

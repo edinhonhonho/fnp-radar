@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import httpx
 
-from . import atualidade, coleta, resumo
+from . import atualidade, coleta, gerencias, resumo
 from .config import Config
 from .db import Banco, inserir_tolerante
 from .dedup import Indice
@@ -48,6 +48,23 @@ class Execucao:
 _COLUNAS_AUSENTES: set[str] = set()
 
 
+def _banco_tem_gerencias(banco) -> bool:
+    """O banco já recebeu supabase/gerencias.sql? (a tabela de oportunidades tem a coluna gerencia)"""
+    try:
+        banco.selecionar("oportunidades", {"select": "gerencia"}, limite=1)
+        return True
+    except httpx.HTTPStatusError:
+        return False
+
+
+def chave_vista(url: str) -> str:
+    """Chave do link já visto; cada gerência tem as suas, porque a mesma página pode servir às duas."""
+    return gerencias.prefixar(hash_url(url), _GERENCIA_ATUAL[0])
+
+
+_GERENCIA_ATUAL = ["mobilidade"]
+
+
 def completar_imagens(cfg: Config, banco: Banco, cliente: httpx.Client, ex, limite: int = 30) -> int:
     """Pega a foto de capa dos achados recentes que ainda não têm (os de antes desta função existir).
     Quem não tem foto na página fica com texto vazio, para não tentar de novo todo dia."""
@@ -68,22 +85,26 @@ def completar_imagens(cfg: Config, banco: Banco, cliente: httpx.Client, ex, limi
     return feitas
 
 
-def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = None) -> dict:
+def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = None, gerencia: str = "mobilidade") -> dict:
     hoje = hoje or date.today()
+    _GERENCIA_ATUAL[0] = gerencia
     ex = Execucao()
     execucao_id = None
     if not cfg.seco:
-        execucao_id = banco.inserir("execucoes", {"status": "rodando"})[0]["id"]
+        execucao_id = inserir_tolerante(banco, "execucoes", {"status": "rodando", "gerencia": gerencia}, ("gerencia",), _COLUNAS_AUSENTES)[0]["id"]
 
     try:
         # ------------------------------------------------------------------ carga
-        perfil_linhas = banco.selecionar("perfil", {"id": "eq.1"})
-        perfil = perfil_linhas[0] if perfil_linhas else {"texto": "Mobilidade urbana no Brasil.", "nota_minima_resumo": 4, "palavras_extras": []}
+        gerencias.COLUNA["ok"] = _banco_tem_gerencias(banco)
+        ex.info("Gerência: %s", gerencias.NOMES.get(gerencia, gerencia))
+        perfil_linhas = banco.selecionar("perfil", {"gerencia": f"eq.{gerencia}"} if gerencias.COLUNA["ok"] else {"id": "eq.1"})
+        padrao = "Meio ambiente e clima nas cidades do Brasil." if gerencia == "meio_ambiente" else "Mobilidade urbana no Brasil."
+        perfil = perfil_linhas[0] if perfil_linhas else {"texto": padrao, "nota_minima_resumo": 4, "palavras_extras": []}
         extras = perfil.get("palavras_extras") or []
-        todas_fontes = banco.selecionar("fontes", {"ativo": "is.true", "order": "id"})
+        todas_fontes = [f for f in banco.selecionar("fontes", {"ativo": "is.true", "order": "id"}) if f.get("gerencia", "mobilidade") == gerencia]
         fontes = [f for f in todas_fontes if f.get("secao", "oportunidades") == "oportunidades"]
         fontes_atualidade = [f for f in todas_fontes if f.get("secao") == "atualidade"]
-        todas_buscas = banco.selecionar("buscas", {"ativo": "is.true", "order": "id"})
+        todas_buscas = [b for b in banco.selecionar("buscas", {"ativo": "is.true", "order": "id"}) if b.get("gerencia", "mobilidade") == gerencia]
         # Sem a coluna "secao" (supabase/atualidade.sql ainda não rodou), tudo é de oportunidades.
         tem_atualidade = any("secao" in b for b in todas_buscas) or any("secao" in f for f in todas_fontes)
         buscas = [b for b in todas_buscas if b.get("secao", "oportunidades") == "oportunidades" and b["motor"] != "camara"]
@@ -92,7 +113,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
         existentes = banco.selecionar(
             "oportunidades",
             {"select": "id,url_canonica,titulo_normalizado,financiador,urls_alternativas,ocorrencias,prazo",
-             "descoberto_em": f"gte.{desde}"},
+             "descoberto_em": f"gte.{desde}", **gerencias.filtro(gerencia)},
             limite=20000,
         )
         vistos = {v["url_hash"] for v in banco.selecionar("vistos", {"select": "url_hash"}, limite=200000)}
@@ -169,7 +190,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
             chave = c.chave
             if not chave or chave in unicos:
                 continue
-            if hash_url(c.url) in vistos:
+            if chave_vista(c.url) in vistos:
                 ex.estat["ja_vistos"] += 1
                 continue
             if chave in indice.por_url:
@@ -212,7 +233,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
         for inicio in range(0, len(itens), cfg.lote_triagem):
             lote = itens[inicio: inicio + cfg.lote_triagem]
             try:
-                resultado = triar_lote(cliente, cfg, perfil["texto"], lote, hoje_txt)
+                resultado = triar_lote(cliente, cfg, perfil["texto"], lote, hoje_txt, gerencia)
             except ErroConfigLLM as e:
                 ex.erro("Triagem parada: o modelo recusou a chamada. Confira GEMINI_API_KEY e MODELO_TRIAGEM. %s", str(e)[:300])
                 break
@@ -230,7 +251,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
                 url_final = item["url"]
                 canon = url_canonica(url_final)
                 if r["tipo"] == "nenhum" or r["nota"] < cfg.nota_minima_salvar:
-                    novos_vistos.append({"url_hash": hash_url(c.url), "url": c.url, "resultado": f"descartado ({r['tipo']}, nota {r['nota']})"})
+                    novos_vistos.append({"url_hash": chave_vista(c.url), "url": c.url, "resultado": f"descartado ({r['tipo']}, nota {r['nota']})"})
                     ex.estat["descartados"] += 1
                     continue
                 titulo = r["titulo"] or item["titulo"] or url_final
@@ -248,7 +269,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
                         indice.por_url.setdefault(a, existente)
                     if not cfg.seco and existente.get("id"):
                         banco.atualizar("oportunidades", {"id": f"eq.{existente['id']}"}, mudancas)
-                    novos_vistos.append({"url_hash": hash_url(c.url), "url": c.url, "resultado": "duplicado"})
+                    novos_vistos.append({"url_hash": chave_vista(c.url), "url": c.url, "resultado": "duplicado"})
                     continue
                 nova = {
                     "tipo": r["tipo"],
@@ -272,13 +293,14 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
                     "fonte_id": c.fonte_id,
                     "consulta": c.consulta,
                     "imagem": (item["imagem"] if "imagem" in item else imagem_da_pagina(cliente, url_final)) or "",
+                    "gerencia": gerencia,
                 }
                 if not cfg.seco:
-                    gravada = inserir_tolerante(banco, "oportunidades", nova, ("imagem",), _COLUNAS_AUSENTES, ex.info)[0]
+                    gravada = inserir_tolerante(banco, "oportunidades", nova, ("imagem", "gerencia"), _COLUNAS_AUSENTES, ex.info)[0]
                     nova["id"] = gravada["id"]
                 indice.adicionar({**nova, "ocorrencias": 1, "urls_alternativas": []})
                 novas.append(nova)
-                novos_vistos.append({"url_hash": hash_url(c.url), "url": c.url, "resultado": "oportunidade"})
+                novos_vistos.append({"url_hash": chave_vista(c.url), "url": c.url, "resultado": "oportunidade"})
                 ex.estat["novas"] += 1
 
         if not cfg.seco:
@@ -291,7 +313,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
             ex.info("Atualidade desligada: rode supabase/atualidade.sql no Supabase para ligar")
         else:
             try:
-                noticias_novas = atualidade.rodar(cfg, banco, cliente, buscas_atualidade, ex, hoje, fontes_atualidade, perfil.get("texto_atualidade")) or []
+                noticias_novas = atualidade.rodar(cfg, banco, cliente, buscas_atualidade, ex, hoje, fontes_atualidade, perfil.get("texto_atualidade"), gerencia) or []
             except Exception as e:  # noqa: BLE001
                 ex.erro("Atualidade interrompida: %s: %s", type(e).__name__, str(e)[:300])
 
@@ -308,7 +330,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
 
         # ------------------------------------------------------------------ resumo
         destaque = [o for o in novas if o["nota"] >= int(perfil.get("nota_minima_resumo") or 4)]
-        texto_md = resumo.markdown(destaque, ex.estat, noticias_novas)
+        texto_md = resumo.markdown(destaque, ex.estat, noticias_novas, gerencia)
         resumo.escrever_resumo_actions(texto_md)
         ler_hoje, outras = resumo.dividir_noticias(noticias_novas)
         if (destaque or ler_hoje or outras) and not cfg.seco:
@@ -316,11 +338,11 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
                 ex.info("E-mail diário desligado: faltam os secrets SMTP_USUARIO e SMTP_SENHA no GitHub")
             else:
                 try:
-                    para, origem = resumo.destinatarios(cfg, banco)
-                    frases = resumo.resumir_outras(cliente, cfg, outras)
+                    para, origem = resumo.destinatarios(cfg, banco, gerencia)
+                    frases = resumo.resumir_outras(cliente, cfg, outras, gerencia)
                     ok = resumo.enviar_email(
-                        cfg, para, resumo.assunto(destaque, ler_hoje, outras, hoje), texto_md,
-                        resumo.html_email(destaque, cfg.painel_url, noticias_novas, frases, hoje),
+                        cfg, para, resumo.assunto(destaque, ler_hoje, outras, hoje, gerencia), texto_md,
+                        resumo.html_email(destaque, cfg.painel_url, noticias_novas, frases, hoje, gerencia), gerencia,
                     )
                     if ok:
                         ex.info("E-mail diário enviado para %d pessoas (%s)", len(para), origem)
@@ -348,13 +370,13 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
     return {"status": status, "estatisticas": dict(ex.estat), "novas": novas}
 
 
-def ja_rodou_hoje(banco: Banco, agora_utc: datetime | None = None) -> bool:
-    """Diz se já houve uma rodada completa hoje, no horário de Brasília (UTC-3)."""
+def ja_rodou_hoje(banco: Banco, agora_utc: datetime | None = None, gerencia: str = "mobilidade") -> bool:
+    """Diz se já houve uma rodada completa da gerência hoje, no horário de Brasília (UTC-3)."""
     agora_utc = agora_utc or datetime.now(timezone.utc)
     meia_noite_brt = (agora_utc - timedelta(hours=3)).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(hours=3)
     linhas = banco.selecionar("execucoes", {
         "select": "id", "status": "in.(ok,parcial)",
-        "iniciado_em": f"gte.{meia_noite_brt.isoformat()}",
+        "iniciado_em": f"gte.{meia_noite_brt.isoformat()}", **gerencias.filtro(gerencia),
     }, limite=1)
     return bool(linhas)
 
@@ -364,6 +386,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seco", action="store_true", help="não grava nada no banco (teste)")
     ap.add_argument("--agendado", action="store_true",
                     help="rodada automática: não faz nada se já houve uma rodada completa hoje")
+    ap.add_argument("--gerencia", choices=list(gerencias.GERENCIAS), help="roda só uma gerência (padrão: as duas)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg = Config()
@@ -374,11 +397,20 @@ def main(argv: list[str] | None = None) -> int:
         log.error("Faltam variáveis de ambiente: %s", ", ".join(faltando))
         return 2
     banco = Banco(cfg.supabase_url, cfg.supabase_key)
-    if args.agendado and not cfg.seco and ja_rodou_hoje(banco):
-        log.info("Já houve uma rodada completa hoje; esta tentativa agendada não faz nada.")
-        return 0
     from .util import cliente_http
 
+    gerencias.COLUNA["ok"] = _banco_tem_gerencias(banco)
+    # Sem gerencias.sql rodado, só a gerência de mobilidade roda, como antes.
+    fazer = list(gerencias.GERENCIAS) if gerencias.COLUNA["ok"] else ["mobilidade"]
+    if args.gerencia:
+        fazer = [g for g in fazer if g == args.gerencia]
+    codigo = 0
     with cliente_http() as cliente:
-        res = rodar(cfg, banco, cliente)
-    return 1 if res["status"] == "erro" else 0
+        for g in fazer:
+            if args.agendado and not cfg.seco and ja_rodou_hoje(banco, gerencia=g):
+                log.info("%s: já houve uma rodada completa hoje; esta tentativa agendada não faz nada.", gerencias.NOMES[g])
+                continue
+            res = rodar(cfg, banco, cliente, gerencia=g)
+            if res["status"] == "erro":
+                codigo = 1
+    return codigo

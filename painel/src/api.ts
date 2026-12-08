@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { demo } from "./demo";
-import type { Busca, Execucao, Fonte, Historico, Membro, Noticia, Oportunidade, Perfil } from "./tipos";
+import type { Busca, Gerencia, Execucao, Fonte, Historico, Membro, Noticia, Oportunidade, Perfil } from "./tipos";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const chave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -21,6 +21,15 @@ export function traduzirErro(msg: string): string {
   if (/Failed to fetch/i.test(msg)) return "Sem conexão com o banco. Verifique a internet ou se o projeto do Supabase está pausado.";
   return msg;
 }
+
+// Gerência que o painel está mostrando. Fontes, buscas e régua são lidas e gravadas só dela.
+let gerenciaAtual: Gerencia = "mobilidade";
+export function definirGerencia(g: Gerencia) {
+  gerenciaAtual = g;
+}
+const daAtual = (x: { gerencia?: Gerencia | null }) => (x.gerencia ?? "mobilidade") === gerenciaAtual;
+/** Sem a coluna gerencia no banco (gerencias.sql não rodou), tudo é de mobilidade e nada é filtrado ou gravado. */
+let bancoTemGerencia = true;
 
 export const api = {
   async oportunidades(): Promise<Oportunidade[]> {
@@ -45,14 +54,18 @@ export const api = {
   },
 
   async fontes(): Promise<Fonte[]> {
-    if (!sb) return demo.fontes;
-    return ok(await sb.from("fontes").select("id,nome,url,tipo,financiador,ativo,observacao,ultima_verificacao,ultimo_status,links_novos_ultima,falhas_seguidas,criado_por").order("nome")) as Fonte[];
+    if (!sb) return demo.fontes.filter(daAtual);
+    const r = await sb.from("fontes").select("*").order("nome");
+    if (r.error) throw new Error(traduzirErro(r.error.message));
+    const todas = r.data as Fonte[];
+    bancoTemGerencia = todas.length === 0 || todas.some((f) => "gerencia" in f);
+    return todas.filter(daAtual);
   },
   async salvarFonte(f: Partial<Fonte> & { id?: number }): Promise<void> {
-    if (!sb) return demo.salvarFonte(f);
+    if (!sb) return demo.salvarFonte(f.id ? f : { ...f, gerencia: gerenciaAtual });
     const { id, ...resto } = f;
     if (id) ok(await sb.from("fontes").update(resto).eq("id", id));
-    else ok(await sb.from("fontes").insert(resto));
+    else ok(await sb.from("fontes").insert(bancoTemGerencia ? { ...resto, gerencia: gerenciaAtual } : resto));
   },
   async removerFonte(id: number): Promise<void> {
     if (!sb) return demo.removerFonte(id);
@@ -60,14 +73,14 @@ export const api = {
   },
 
   async buscas(): Promise<Busca[]> {
-    if (!sb) return demo.buscas;
-    return ok(await sb.from("buscas").select("*").order("id")) as Busca[];
+    if (!sb) return demo.buscas.filter(daAtual);
+    return (ok(await sb.from("buscas").select("*").order("id")) as Busca[]).filter(daAtual);
   },
   async salvarBusca(b: Partial<Busca> & { id?: number }): Promise<void> {
-    if (!sb) return demo.salvarBusca(b);
+    if (!sb) return demo.salvarBusca(b.id ? b : { ...b, gerencia: gerenciaAtual });
     const { id, ...resto } = b;
     if (id) ok(await sb.from("buscas").update(resto).eq("id", id));
-    else ok(await sb.from("buscas").insert(resto));
+    else ok(await sb.from("buscas").insert(bancoTemGerencia ? { ...resto, gerencia: gerenciaAtual } : resto));
   },
   async removerBusca(id: number): Promise<void> {
     if (!sb) return demo.removerBusca(id);
@@ -75,12 +88,15 @@ export const api = {
   },
 
   async perfil(): Promise<Perfil | null> {
-    if (!sb) return demo.perfil;
-    return ok(await sb.from("perfil").select("*").eq("id", 1).maybeSingle()) as Perfil | null;
+    if (!sb) return gerenciaAtual === "meio_ambiente" ? demo.perfilMA : demo.perfil;
+    const linhas = ok(await sb.from("perfil").select("*")) as Perfil[];
+    return linhas.find(daAtual) ?? null;
   },
   async salvarPerfil(p: Partial<Perfil>, autor: string): Promise<void> {
-    if (!sb) return demo.salvarPerfil(p);
-    ok(await sb.from("perfil").update({ ...p, atualizado_em: new Date().toISOString(), atualizado_por: autor }).eq("id", 1));
+    if (!sb) return demo.salvarPerfil(p, gerenciaAtual);
+    const atual = await api.perfil();
+    if (!atual) throw new Error("Esta gerência ainda não tem perfil. Rode supabase/gerencias.sql no Supabase.");
+    ok(await sb.from("perfil").update({ ...p, atualizado_em: new Date().toISOString(), atualizado_por: autor }).eq("id", atual.id));
   },
 
   async membros(): Promise<Membro[]> {
