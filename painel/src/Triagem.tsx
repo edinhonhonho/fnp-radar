@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Nota } from "./Nota";
-import { api } from "./api";
-import { ATALHOS_STATUS, Detalhe } from "./Detalhe";
+import { Detalhe } from "./Detalhe";
 import { dataCurta, diasAte, nomeCurto, quandoFoi, semAcento, textoValor } from "./formato";
-import { ROTULO_ABRANGENCIA, ROTULO_ELEGIVEL, ROTULO_TEMA, ROTULO_TIPO, STATUS_DO_TIPO, rotuloStatus, type Membro, type Oportunidade, type Status, type Tipo } from "./tipos";
+import { ROTULO_ABRANGENCIA, ROTULO_ELEGIVEL, ROTULO_TEMA, ROTULO_TIPO, rotuloStatus, type Membro, type Oportunidade, type Status, type Tipo } from "./tipos";
 
 type Visao = "abertas" | Status | "todas";
 type Ordem = "prazo" | "nota" | "recentes";
@@ -118,47 +117,6 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
     lista.current?.querySelector(`[data-id="${selecionado}"]`)?.scrollIntoView({ block: "nearest" });
   }, [selecionado]);
 
-  // Atalhos de teclado: j/k ou setas navegam, letras mudam o status, Enter abre o link
-  useEffect(() => {
-    function tecla(e: KeyboardEvent) {
-      const alvo = e.target as HTMLElement;
-      if (alvo.closest("input, textarea, select, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
-      const i = filtradas.findIndex((o) => o.id === selecionado);
-      if (e.key === "j" || e.key === "ArrowDown") {
-        e.preventDefault();
-        const prox = filtradas[Math.min(filtradas.length - 1, i + 1)];
-        if (prox) setSelecionado(prox.id);
-      } else if (e.key === "k" || e.key === "ArrowUp") {
-        e.preventDefault();
-        const ant = filtradas[Math.max(0, i - 1)];
-        if (ant) setSelecionado(ant.id);
-      } else if ((e.key === "Enter" || e.key === "o") && atual) {
-        window.open(atual.url, "_blank", "noopener");
-      } else if (e.key === "/") {
-        e.preventDefault();
-        document.getElementById("busca-triagem")?.focus();
-      } else if (atual && podeEditar) {
-        const achado = ATALHOS_STATUS.find(([st, t]) => t === e.key && STATUS_DO_TIPO[atual.tipo].includes(st));
-        if (achado) {
-          e.preventDefault();
-          const [status] = achado;
-          // ao tirar o item da visão atual, o próximo da lista fica selecionado
-          const sai = filtros.visao === "abertas" ? !ABERTAS.includes(status) : filtros.visao !== "todas" && filtros.visao !== status;
-          const prox = sai ? filtradas[i + 1] ?? filtradas[i - 1] : null;
-          api
-            .atualizarOportunidade(atual.id, { status })
-            .then((o) => {
-              aoMudar(o);
-              if (prox) setSelecionado(prox.id);
-            })
-            .catch((err: Error) => aoErro(err.message));
-        }
-      }
-    }
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
-  }, [filtradas, selecionado, atual, filtros.visao, aoMudar, aoErro, setSelecionado, podeEditar]);
-
   const f = (v: Partial<FiltrosTriagem>) => setFiltros({ ...filtros, ...v });
   const contagem = (v: Visao) =>
     itens.filter((o) => o.tipo !== "sinal" && (v === "abertas" ? ABERTAS.includes(o.status) : v === "todas" || o.status === v)).length;
@@ -212,6 +170,13 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
                   {ROTULO_TIPO[t]}
                 </button>
               ))}
+              <button
+                className={`chip descartadas ${filtros.visao === "descartado" ? "ligado" : ""}`}
+                aria-pressed={filtros.visao === "descartado"}
+                onClick={() => f({ visao: filtros.visao === "descartado" ? "abertas" : "descartado" })}
+              >
+                Descartadas <span className="chip-n">{contagem("descartado")}</span>
+              </button>
             </div>
             {!guia && (
               <button className="guia-abrir" onClick={() => mostrarGuia(true)}>O que é cada tipo?</button>
@@ -326,18 +291,6 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
             })}
           </ol>
         )}
-        <p className="dica-teclado">
-          <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
-          {podeEditar && (
-            <>
-              <span><kbd>a</kbd> avaliando</span>
-              <span><kbd>v</kbd> vamos submeter</span>
-              <span><kbd>d</kbd> descartar</span>
-            </>
-          )}
-          <span><kbd>Enter</kbd> abrir o site</span>
-          <span><kbd>/</kbd> buscar</span>
-        </p>
       </div>
 
       <div className={`triagem-detalhe ${mostrarDetalheMovel ? "aberto-movel" : ""}`}>

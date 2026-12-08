@@ -7,13 +7,6 @@ import {
   type Historico, type Membro, type Oportunidade, type Status,
 } from "./tipos";
 
-export const ATALHOS_STATUS: Array<[Status, string]> = [
-  ["novo", "n"],
-  ["avaliando", "a"],
-  ["vai_submeter", "v"],
-  ["submetido", "s"],
-  ["descartado", "d"],
-];
 
 interface Props {
   o: Oportunidade;
@@ -26,6 +19,10 @@ interface Props {
 export function Detalhe({ o, membros, aoMudar, aoErro, podeEditar }: Props) {
   const [notas, setNotas] = useState(o.anotacoes ?? "");
   const [hist, setHist] = useState<Historico[]>([]);
+  // Descartar exige um motivo, que fica nas anotações da equipe.
+  const [descartando, setDescartando] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  useEffect(() => { setDescartando(false); setMotivo(""); }, [o.id]);
 
   useEffect(() => setNotas(o.anotacoes ?? ""), [o.id, o.anotacoes]);
   useEffect(() => {
@@ -43,6 +40,20 @@ export function Detalhe({ o, membros, aoMudar, aoErro, podeEditar }: Props) {
     } catch (e) {
       aoErro((e as Error).message);
     }
+  }
+
+  function pedirDescarte() {
+    if (!podeEditar) return;
+    if (o.status === "descartado") return void mudar({ status: "novo" });
+    if (notas.trim()) return void mudar({ status: "descartado", anotacoes: notas.trim() });
+    setDescartando(true);
+  }
+  async function confirmarDescarte() {
+    const texto = motivo.trim();
+    if (!texto) return;
+    await mudar({ status: "descartado", anotacoes: texto });
+    setDescartando(false);
+    setMotivo("");
   }
 
   const valor = textoValor(o);
@@ -84,7 +95,7 @@ export function Detalhe({ o, membros, aoMudar, aoErro, podeEditar }: Props) {
                 aria-checked={o.status === st}
                 disabled={!podeEditar}
                 className={`escolha s-${st} ${o.status === st ? "marcada" : ""}`}
-                onClick={() => mudar({ status: o.status === st ? "novo" : st })}
+                onClick={() => (st === "descartado" ? pedirDescarte() : mudar({ status: o.status === st ? "novo" : st }))}
               >
                 {st === "avaliando" ? "Acompanhar" : "Sem interesse"}
               </button>
@@ -116,10 +127,22 @@ export function Detalhe({ o, membros, aoMudar, aoErro, podeEditar }: Props) {
               className={`descartar ${o.status === "descartado" ? "marcado" : ""}`}
               aria-pressed={o.status === "descartado"}
               disabled={!podeEditar}
-              onClick={() => mudar({ status: o.status === "descartado" ? "novo" : "descartado" })}
+              onClick={pedirDescarte}
             >
               {o.status === "descartado" ? "Descartado. Desfazer" : "Descartar"}
             </button>
+          </div>
+        )}
+        {descartando && (
+          <div className="descartar-motivo" role="group" aria-label="Motivo do descarte">
+            <label className="campo">
+              <span>Por que descartar? Isso vai para as anotações da equipe.</span>
+              <textarea rows={2} autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: só aceita ONGs; fora do nosso tema" />
+            </label>
+            <div className="acoes">
+              <button className="botao" onClick={confirmarDescarte} disabled={!motivo.trim()}>Descartar</button>
+              <button className="botao-texto" onClick={() => { setDescartando(false); setMotivo(""); }}>Cancelar</button>
+            </div>
           </div>
         )}
         <label className="responsavel">
