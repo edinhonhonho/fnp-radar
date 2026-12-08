@@ -120,7 +120,7 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
   const f = (v: Partial<FiltrosTriagem>) => setFiltros({ ...filtros, ...v });
   const contagem = (v: Visao) =>
     itens.filter((o) => o.tipo !== "sinal" && (v === "abertas" ? ABERTAS.includes(o.status) : v === "todas" || o.status === v)).length;
-  const extras = (filtros.tema ? 1 : 0) + (filtros.notaMin > 0 ? 1 : 0) + (filtros.meus ? 1 : 0);
+  const extras = (filtros.tema ? 1 : 0) + (filtros.notaMin > 0 ? 1 : 0) + (filtros.meus ? 1 : 0) + (filtros.visao === "descartado" ? 1 : 0);
   const agrupar = filtros.ordem === "prazo";
   const nomeResp = (email: string | null) => {
     if (!email) return null;
@@ -170,13 +170,6 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
                   {ROTULO_TIPO[t]}
                 </button>
               ))}
-              <button
-                className={`chip descartadas ${filtros.visao === "descartado" ? "ligado" : ""}`}
-                aria-pressed={filtros.visao === "descartado"}
-                onClick={() => f({ visao: filtros.visao === "descartado" ? "abertas" : "descartado" })}
-              >
-                Descartadas <span className="chip-n">{contagem("descartado")}</span>
-              </button>
             </div>
             {!guia && (
               <button className="guia-abrir" onClick={() => mostrarGuia(true)}>O que é cada tipo?</button>
@@ -198,6 +191,13 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
                   <option key={n} value={n}>{r}</option>
                 ))}
               </select>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={filtros.visao === "descartado"}
+                  onChange={(e) => f({ visao: e.target.checked ? "descartado" : "abertas" })}
+                /> Ver só as descartadas ({contagem("descartado")})
+              </label>
               <label className="check">
                 <input type="checkbox" checked={filtros.meus} onChange={(e) => f({ meus: e.target.checked })} /> Só as que estão comigo
               </label>
