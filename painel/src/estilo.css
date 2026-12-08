@@ -571,7 +571,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--sinal); }
   color: var(--texto); font: 600 var(--t-12) var(--mono);
 }
 .execucoes li { border-bottom: 1px solid var(--linha); }
-.execucoes button { width: 100%; display: grid; grid-template-columns: 14px 110px 170px 1fr; gap: 12px; align-items: center; border: 0; background: none; padding: 11px 4px; text-align: left; font-size: var(--t-14); }
+.execucoes button { width: 100%; display: grid; grid-template-columns: 14px 110px auto 170px 1fr; gap: 12px; align-items: center; border: 0; background: none; padding: 11px 4px; text-align: left; font-size: var(--t-14); }
 .execucoes button:hover { background: var(--painel); }
 .exec-sinal { width: 8px; height: 8px; border-radius: 50%; background: var(--sinal); }
 .exec-parcial .exec-sinal { background: var(--premio); }

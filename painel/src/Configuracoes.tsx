@@ -22,6 +22,7 @@ const GRUPOS: Array<{ nome: string; itens: Item[] }> = [
       { id: "paginas", rotulo: "Páginas monitoradas", texto: "Páginas de financiadores, agregadores e feeds que o robô lê todo dia atrás de editais, prêmios e sinais." },
       { id: "buscas", rotulo: "Buscas diárias", texto: "Pesquisas que o robô repete na web todo dia atrás de editais, prêmios e sinais." },
       { id: "regua", rotulo: "Régua de avaliação", texto: "O texto que a IA lê antes de dar nota a cada oportunidade." },
+      { id: "calendario", rotulo: "Calendário dos financiadores", texto: "Em que meses cada financiador abriu oportunidades." },
     ],
   },
   {
@@ -32,18 +33,12 @@ const GRUPOS: Array<{ nome: string; itens: Item[] }> = [
       { id: "noticias-criterios", rotulo: "Régua de avaliação", texto: "O texto que a IA lê antes de decidir se uma notícia entra, que nota ela recebe e por que vale ler." },
     ],
   },
-  {
-    nome: "Robô",
-    itens: [
-      { id: "execucoes", rotulo: "Execuções", texto: "Cada rodada diária, com o que deu certo e o registro completo." },
-      { id: "calendario", rotulo: "Calendário dos financiadores", texto: "Em que meses cada financiador abriu oportunidades." },
-    ],
-  },
 ];
 // Não depende da gerência escolhida no topo: vale para o radar inteiro.
 const GRUPO_EQUIPE = {
-  nome: "Equipe",
+  nome: "Geral",
   itens: [
+      { id: "execucoes", rotulo: "Execuções", texto: "Cada rodada diária do robô, das duas gerências, com o que deu certo e o registro completo." },
     { id: "equipe", rotulo: "Pessoas e gerências", texto: "Quem tem acesso ao radar, o papel de cada pessoa e em quais gerências ela está. Cada gerência recebe o seu próprio e-mail diário." },
   ] as Item[],
 };
@@ -98,7 +93,7 @@ export function Configuracoes({ secao, irPara, podeEditar, eu, gerencia, itens, 
       </nav>
       <section className="config-corpo" aria-labelledby="config-titulo">
         <header className="pagina-cabeca">
-          <p className="config-onde">{atual.id === "equipe" ? "Equipe, todas as gerências" : `${atual.grupo}, ${NOME_GERENCIA[gerencia]}`}</p>
+          <p className="config-onde">{atual.id === "equipe" || atual.id === "execucoes" ? "Geral, todas as gerências" : `${atual.grupo}, ${NOME_GERENCIA[gerencia]}`}</p>
           <h2 id="config-titulo">{atual.rotulo}</h2>
           <p className="lede">{atual.texto}</p>
         </header>

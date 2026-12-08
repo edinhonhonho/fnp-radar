@@ -237,6 +237,7 @@ export function Fontes({ aba, secao = "oportunidades", podeEditar, eu, aoErro, a
           </form>
           )}
 
+          {fontes.length === 0 && <p className="vazio">Nenhum site cadastrado para esta gerência. Adicione um acima ou rode o supabase/sugestoes.sql no Supabase para trazer as sugestões.</p>}
           <table className="tabela">
             <thead>
               <tr>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { mesCurto, quandoFoi } from "./formato";
-import type { Execucao, Oportunidade } from "./tipos";
+import { CURTO_GERENCIA, type Execucao, type Oportunidade } from "./tipos";
 
 interface Props {
   parte: "execucoes" | "calendario";
@@ -125,6 +125,7 @@ export function Arquivo({ parte, itens, aoErro }: Props) {
               <button onClick={() => setAberta(aberta === e.id ? null : e.id)} aria-expanded={aberta === e.id}>
                 <span className="exec-sinal" aria-hidden />
                 <span className="exec-quando">{quandoFoi(e.iniciado_em)}</span>
+                <span className={`chip-g fixo ligado g-${e.gerencia ?? "mobilidade"}`}>{CURTO_GERENCIA[e.gerencia ?? "mobilidade"]}</span>
                 <span className="exec-status">{{ ok: "Tudo certo", parcial: "Com falhas parciais", erro: "Falhou", rodando: "Rodando agora" }[e.status]}</span>
                 <span className="exec-num">
                   {Object.entries(ROTULO_EST)

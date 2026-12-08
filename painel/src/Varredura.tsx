@@ -66,20 +66,63 @@ function usarSomDoRadar(raiz: React.RefObject<SVGSVGElement | null>, ligado: boo
     window.addEventListener("pointerdown", liberar);
     window.addEventListener("keydown", liberar);
 
+    // Ping de sonar: um tom limpo que cai um pouco de altura, com um clique no começo e ecos que se apagam.
+    let eco: { entrada: GainNode } | null = null;
+    const montarEco = (ac: AudioContext) => {
+      const entrada = ac.createGain();
+      const atraso = ac.createDelay(1);
+      atraso.delayTime.value = 0.21;
+      const volta = ac.createGain();
+      volta.gain.value = 0.38;
+      const abafa = ac.createBiquadFilter();
+      abafa.type = "lowpass";
+      abafa.frequency.value = 1800;
+      entrada.connect(ac.destination);
+      entrada.connect(atraso);
+      atraso.connect(abafa).connect(volta).connect(atraso);
+      abafa.connect(ac.destination);
+      return { entrada };
+    };
     const pim = (nota: number) => {
       const ac = contexto.current;
       if (!ac || ac.state !== "running") return;
+      eco ??= montarEco(ac);
       const agora = ac.currentTime;
-      const osc = ac.createOscillator();
+      const f = 760 + Math.max(0, Math.min(5, nota)) * 110;
+      const duracao = 1.1;
+      const tom = ac.createOscillator();
       const ganho = ac.createGain();
-      osc.type = "sine";
-      osc.frequency.value = 520 + Math.max(0, Math.min(5, nota)) * 130;
+      tom.type = "sine";
+      tom.frequency.setValueAtTime(f * 1.04, agora);
+      tom.frequency.exponentialRampToValueAtTime(f, agora + 0.12);
       ganho.gain.setValueAtTime(0.0001, agora);
-      ganho.gain.exponentialRampToValueAtTime(0.045, agora + 0.01);
-      ganho.gain.exponentialRampToValueAtTime(0.0001, agora + 0.22);
-      osc.connect(ganho).connect(ac.destination);
-      osc.start(agora);
-      osc.stop(agora + 0.25);
+      ganho.gain.exponentialRampToValueAtTime(0.09, agora + 0.006);
+      ganho.gain.exponentialRampToValueAtTime(0.0001, agora + duracao);
+      tom.connect(ganho).connect(eco.entrada);
+      tom.start(agora);
+      tom.stop(agora + duracao + 0.05);
+      // Harmônico fraco que dá o timbre metálico do sonar.
+      const alto = ac.createOscillator();
+      const ganhoAlto = ac.createGain();
+      alto.type = "sine";
+      alto.frequency.value = f * 2.01;
+      ganhoAlto.gain.setValueAtTime(0.0001, agora);
+      ganhoAlto.gain.exponentialRampToValueAtTime(0.018, agora + 0.004);
+      ganhoAlto.gain.exponentialRampToValueAtTime(0.0001, agora + 0.25);
+      alto.connect(ganhoAlto).connect(eco.entrada);
+      alto.start(agora);
+      alto.stop(agora + 0.3);
+      // Clique curto de ruído no ataque.
+      const n = Math.floor(ac.sampleRate * 0.012);
+      const buf = ac.createBuffer(1, n, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const ruido = ac.createBufferSource();
+      const ganhoRuido = ac.createGain();
+      ganhoRuido.gain.value = 0.05;
+      ruido.buffer = buf;
+      ruido.connect(ganhoRuido).connect(ac.destination);
+      ruido.start(agora);
     };
 
     // Cada piscada é uma volta nova da animação do achado: quando o número da volta sobe, toca.
