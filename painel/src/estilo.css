@@ -91,7 +91,7 @@ kbd {
   background: var(--gradiente-fnp); color: #fff;
 }
 .marca { display: flex; align-items: center; gap: 14px; white-space: nowrap; color: #fff; text-decoration: none; }
-.marca img { height: 26px; width: auto; display: block; }
+.marca img { height: 30px; width: 30px; display: block; }
 .marca span { padding-left: 14px; border-left: 1px solid #ffffff40; font-weight: 800; font-size: var(--t-16); letter-spacing: -0.01em; }
 @keyframes girar { to { transform: rotate(360deg); } }
 

@@ -226,7 +226,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
       <header className="topo">
         <div className="marca">
           <a href="#inicio" className="marca-link" onClick={(e) => { e.preventDefault(); irPara("inicio"); }}>
-            <img src="/marca/fnp-simbolo-negativo.svg" alt="FNP" />
+            <img src="/marca/radar-icone.svg" alt="" />
             <span>Radar</span>
           </a>
         </div>
