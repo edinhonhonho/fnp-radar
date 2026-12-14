@@ -25,7 +25,7 @@ const GRADE: Array<[string, number, number]> = [
 
 const ESFERAS: Escopo[] = ["federal", "estadual", "municipal", "internacional"];
 const CATEGORIAS: Categoria[] = ["imprensa", "governo", "norma"];
-const PERIODOS = [1, 7, 30, 90];
+const PERIODOS = [1, 7, 30];
 
 const PRIORIDADES: Array<[number, string]> = [
   [5, "Ler hoje"],
@@ -301,8 +301,6 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
                   </button>
                 ))}
               </div>
-            </div>
-            <div className="barra-linha">
               <button className="opcao opcao-destaque" aria-pressed={f.destaques} onClick={() => mudar({ destaques: !f.destaques })}>
                 <svg viewBox="0 0 20 20" aria-hidden>
                   <path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z" />

@@ -1190,6 +1190,9 @@ button.chip-g:hover { border-color: var(--marinho); color: var(--marinho); }
 .descartar-motivo { display: grid; gap: 10px; margin-top: 14px; padding: 14px 16px; border-radius: var(--raio); background: #fdf3f3; border: 1px solid #f0c9cd; }
 .descartar-motivo .acoes { display: flex; gap: 12px; align-items: center; }
 
-.filtros-lateral { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linha); }
-.filtros-lateral .grupo-filtro { gap: 6px; }
-.filtros-lateral .grupo-rotulo { flex: 0 0 100%; }
+.filtros-lateral { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--linha); }
+.filtros-lateral .grupo-filtro { gap: 4px; }
+.filtros-lateral .grupo-rotulo { flex: 0 0 100%; font-size: var(--t-12); }
+.filtros-lateral .opcao { padding: 3px 9px; gap: 5px; font-size: var(--t-12); }
+.filtros-lateral .opcao span { margin-left: 0; font-size: 11px; }
+.opcao-destaque { margin-left: 0; }
