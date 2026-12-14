@@ -315,7 +315,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
             )}
             {tela === "sinais" && <Sinais itens={itens} aoAbrir={abrir} />}
             {tela === "atualidade" && (
-              <Atualidade noticias={noticias} setNoticias={(fn) => setNoticias((l) => (l ? fn(l) : l))} podeEditar={podeEditar} aoErro={erro} />
+              <Atualidade key={gerenciaAtiva} noticias={noticias} setNoticias={(fn) => setNoticias((l) => (l ? fn(l) : l))} podeEditar={podeEditar} aoErro={erro} />
             )}
             {tela === "config" && (
               <Configuracoes key={gerenciaAtiva} secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} gerencia={gerenciaAtiva} itens={itens} membros={membros} foto={foto} aoMudarMembros={carregarMembros} aoErro={erro} aoAviso={aviso} />

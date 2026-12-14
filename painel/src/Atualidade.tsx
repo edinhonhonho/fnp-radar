@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Nota } from "./Nota";
-import { api } from "./api";
+import { api, gerenciaDaVez } from "./api";
 import { semAcento } from "./formato";
 import { NOME_UF, ROTULO_CATEGORIA, ROTULO_ESCOPO, ROTULO_TEMA, type Categoria, type Escopo, type Noticia } from "./tipos";
 
@@ -67,16 +67,35 @@ interface Filtros {
   uf: string;
   municipio: string;
   tema: string;
+  assunto: "" | "seguranca" | "mobilidade";
   dias: number;
   destaques: boolean;
   ordem: "prioridade" | "recentes";
 }
 
-const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", tema: "", dias: 7, destaques: false, ordem: "prioridade" };
+const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", tema: "", assunto: "", dias: 1, destaques: false, ordem: "prioridade" };
 
 export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props) {
   const [f, setF] = useState<Filtros>(PADRAO);
   const mudar = (v: Partial<Filtros>) => setF((x) => ({ ...x, ...v }));
+
+  // Período inicial: 1 dia; se não houver nada, 2 dias, e assim por diante, até achar notícias.
+  const periodoAuto = useRef(true);
+  useEffect(() => {
+    if (!noticias || !periodoAuto.current) return;
+    periodoAuto.current = false;
+    if (noticias.length === 0) return;
+    const agora = Date.now();
+    const maisRecente = Math.min(...noticias.map((n) => agora - quando(n).getTime()));
+    const dias = Math.max(1, Math.ceil(maisRecente / 86400000));
+    if (dias > 1) setF((x) => ({ ...x, dias }));
+  }, [noticias]);
+  const escolher = (v: Partial<Filtros>) => {
+    periodoAuto.current = false;
+    mudar(v);
+  };
+  const seguranca = (n: Noticia) => n.temas.includes("seguranca_viaria");
+  const comAssunto = gerenciaDaVez() === "mobilidade";
 
   // Primeiro o período e a busca; as contagens dos filtros saem daqui, para mostrar quanto cada opção traria.
   const base = useMemo(() => {
@@ -87,10 +106,12 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
       if (quando(n).getTime() < limite) return false;
       if (f.destaques && !n.destaque) return false;
       if (f.tema && !n.temas.includes(f.tema)) return false;
+      if (comAssunto && f.assunto === "seguranca" && !seguranca(n)) return false;
+      if (comAssunto && f.assunto === "mobilidade" && seguranca(n)) return false;
       if (termo && !semAcento(`${n.titulo} ${n.resumo ?? ""} ${n.veiculo ?? ""} ${n.municipio ?? ""}`).includes(termo)) return false;
       return true;
     });
-  }, [noticias, f.dias, f.destaques, f.tema, f.texto]);
+  }, [noticias, f.dias, f.destaques, f.tema, f.assunto, f.texto, comAssunto]);
 
   const passa = (n: Noticia, ignorar: "esfera" | "categoria" | "uf" | null) =>
     (ignorar === "esfera" || f.esferas.length === 0 || f.esferas.includes(n.escopo)) &&
@@ -235,9 +256,16 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
                   <option key={k} value={k}>{v}</option>
                 ))}
               </select>
+              {comAssunto && (
+                <div className="periodo" role="radiogroup" aria-label="Assunto">
+                  {([["", "Todos"], ["seguranca", "Segurança viária"], ["mobilidade", "Mobilidade"]] as const).map(([k, rot]) => (
+                    <button key={k} role="radio" aria-checked={f.assunto === k} onClick={() => mudar({ assunto: k })}>{rot}</button>
+                  ))}
+                </div>
+              )}
               <div className="periodo" role="radiogroup" aria-label="Período">
-                {PERIODOS.map((d) => (
-                  <button key={d} role="radio" aria-checked={f.dias === d} onClick={() => mudar({ dias: d })}>
+                {(PERIODOS.includes(f.dias) ? PERIODOS : [...PERIODOS, f.dias].sort((x, y) => x - y)).map((d) => (
+                  <button key={d} role="radio" aria-checked={f.dias === d} onClick={() => escolher({ dias: d })}>
                     {d === 1 ? "1 dia" : `${d} dias`}
                   </button>
                 ))}
