@@ -1189,3 +1189,5 @@ button.chip-g:hover { border-color: var(--marinho); color: var(--marinho); }
 .chip-n { font-weight: 700; opacity: .75; margin-left: 2px; }
 .descartar-motivo { display: grid; gap: 10px; margin-top: 14px; padding: 14px 16px; border-radius: var(--raio); background: #fdf3f3; border: 1px solid #f0c9cd; }
 .descartar-motivo .acoes { display: flex; gap: 12px; align-items: center; }
+
+.periodo.assunto { margin: 0 0 14px auto; width: fit-content; }

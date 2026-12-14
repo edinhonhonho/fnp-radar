@@ -200,6 +200,14 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
         </p>
       </header>
 
+      {comAssunto && (
+        <div className="periodo assunto" role="radiogroup" aria-label="Assunto">
+          {([["", "Todos"], ["seguranca", "Segurança viária"], ["mobilidade", "Mobilidade"]] as const).map(([k, rot]) => (
+            <button key={k} role="radio" aria-checked={f.assunto === k} onClick={() => mudar({ assunto: k })}>{rot}</button>
+          ))}
+        </div>
+      )}
+
       <div className="atualidade-corpo">
         <aside className="atualidade-onde" aria-label="Filtrar por lugar">
           <div className="onde-cabeca">
@@ -256,13 +264,6 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
                   <option key={k} value={k}>{v}</option>
                 ))}
               </select>
-              {comAssunto && (
-                <div className="periodo" role="radiogroup" aria-label="Assunto">
-                  {([["", "Todos"], ["seguranca", "Segurança viária"], ["mobilidade", "Mobilidade"]] as const).map(([k, rot]) => (
-                    <button key={k} role="radio" aria-checked={f.assunto === k} onClick={() => mudar({ assunto: k })}>{rot}</button>
-                  ))}
-                </div>
-              )}
               <div className="periodo" role="radiogroup" aria-label="Período">
                 {(PERIODOS.includes(f.dias) ? PERIODOS : [...PERIODOS, f.dias].sort((x, y) => x - y)).map((d) => (
                   <button key={d} role="radio" aria-checked={f.dias === d} onClick={() => escolher({ dias: d })}>
