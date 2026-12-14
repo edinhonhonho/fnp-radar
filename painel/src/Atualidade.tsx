@@ -249,6 +249,38 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
               </select>
             </label>
           )}
+          <div className="filtros-lateral">
+          {comAssunto && (
+            <div className="grupo-filtro" role="group" aria-label="Assunto">
+              <span className="grupo-rotulo">Assunto</span>
+              {([["seguranca", "Segurança viária"], ["mobilidade", "Mobilidade"]] as const).map(([k, rot]) => (
+                <button key={k} className="opcao" aria-pressed={f.assunto === k} onClick={() => mudar({ assunto: f.assunto === k ? "" : k })}>
+                  {rot}
+                  <span>{porAssunto[k]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="grupo-filtro" role="group" aria-label="Esfera">
+            <span className="grupo-rotulo">Esfera</span>
+            {ESFERAS.map((e) => (
+              <button key={e} className={`opcao esfera-${e}`} aria-pressed={f.esferas.includes(e)} onClick={() => mudar({ esferas: alternar(f.esferas, e) })}>
+                <i aria-hidden />
+                {ROTULO_ESCOPO[e]}
+                <span>{porEsfera[e]}</span>
+              </button>
+            ))}
+          </div>
+          <div className="grupo-filtro" role="group" aria-label="Fonte">
+            <span className="grupo-rotulo">Fonte</span>
+            {CATEGORIAS.map((c) => (
+              <button key={c} className="opcao" aria-pressed={f.categorias.includes(c)} onClick={() => mudar({ categorias: alternar(f.categorias, c) })}>
+                {ROTULO_CATEGORIA[c]}
+                <span>{porCategoria[c]}</span>
+              </button>
+            ))}
+          </div>
+          </div>
         </aside>
 
 
@@ -271,36 +303,6 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
               </div>
             </div>
             <div className="barra-linha">
-              {comAssunto && (
-                <div className="grupo-filtro" role="group" aria-label="Assunto">
-                  <span className="grupo-rotulo">Assunto</span>
-                  {([["seguranca", "Segurança viária"], ["mobilidade", "Mobilidade"]] as const).map(([k, rot]) => (
-                    <button key={k} className="opcao" aria-pressed={f.assunto === k} onClick={() => mudar({ assunto: f.assunto === k ? "" : k })}>
-                      {rot}
-                      <span>{porAssunto[k]}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="grupo-filtro" role="group" aria-label="Esfera">
-                <span className="grupo-rotulo">Esfera</span>
-                {ESFERAS.map((e) => (
-                  <button key={e} className={`opcao esfera-${e}`} aria-pressed={f.esferas.includes(e)} onClick={() => mudar({ esferas: alternar(f.esferas, e) })}>
-                    <i aria-hidden />
-                    {ROTULO_ESCOPO[e]}
-                    <span>{porEsfera[e]}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="grupo-filtro" role="group" aria-label="Fonte">
-                <span className="grupo-rotulo">Fonte</span>
-                {CATEGORIAS.map((c) => (
-                  <button key={c} className="opcao" aria-pressed={f.categorias.includes(c)} onClick={() => mudar({ categorias: alternar(f.categorias, c) })}>
-                    {ROTULO_CATEGORIA[c]}
-                    <span>{porCategoria[c]}</span>
-                  </button>
-                ))}
-              </div>
               <button className="opcao opcao-destaque" aria-pressed={f.destaques} onClick={() => mudar({ destaques: !f.destaques })}>
                 <svg viewBox="0 0 20 20" aria-hidden>
                   <path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z" />
