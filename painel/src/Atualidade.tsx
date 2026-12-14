@@ -98,7 +98,7 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
   const comAssunto = gerenciaDaVez() === "mobilidade";
 
   // Primeiro o período e a busca; as contagens dos filtros saem daqui, para mostrar quanto cada opção traria.
-  const base = useMemo(() => {
+  const baseTodas = useMemo(() => {
     if (!noticias) return [];
     const limite = Date.now() - f.dias * 86400000;
     const termo = semAcento(f.texto.trim());
@@ -106,12 +106,18 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
       if (quando(n).getTime() < limite) return false;
       if (f.destaques && !n.destaque) return false;
       if (f.tema && !n.temas.includes(f.tema)) return false;
-      if (comAssunto && f.assunto === "seguranca" && !seguranca(n)) return false;
-      if (comAssunto && f.assunto === "mobilidade" && seguranca(n)) return false;
       if (termo && !semAcento(`${n.titulo} ${n.resumo ?? ""} ${n.veiculo ?? ""} ${n.municipio ?? ""}`).includes(termo)) return false;
       return true;
     });
-  }, [noticias, f.dias, f.destaques, f.tema, f.assunto, f.texto, comAssunto]);
+  }, [noticias, f.dias, f.destaques, f.tema, f.texto]);
+
+  const base = useMemo(
+    () => baseTodas.filter((n) => !comAssunto || f.assunto === "" || (f.assunto === "seguranca") === seguranca(n)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [baseTodas, f.assunto, comAssunto],
+  );
+  const nSeguranca = baseTodas.filter(seguranca).length;
+  const porAssunto = { "": baseTodas.length, seguranca: nSeguranca, mobilidade: baseTodas.length - nSeguranca };
 
   const passa = (n: Noticia, ignorar: "esfera" | "categoria" | "uf" | null) =>
     (ignorar === "esfera" || f.esferas.length === 0 || f.esferas.includes(n.escopo)) &&
@@ -200,14 +206,6 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
         </p>
       </header>
 
-      {comAssunto && (
-        <div className="periodo assunto" role="radiogroup" aria-label="Assunto">
-          {([["", "Todos"], ["seguranca", "Segurança viária"], ["mobilidade", "Mobilidade"]] as const).map(([k, rot]) => (
-            <button key={k} role="radio" aria-checked={f.assunto === k} onClick={() => mudar({ assunto: k })}>{rot}</button>
-          ))}
-        </div>
-      )}
-
       <div className="atualidade-corpo">
         <aside className="atualidade-onde" aria-label="Filtrar por lugar">
           <div className="onde-cabeca">
@@ -273,6 +271,17 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
               </div>
             </div>
             <div className="barra-linha">
+              {comAssunto && (
+                <div className="grupo-filtro" role="group" aria-label="Assunto">
+                  <span className="grupo-rotulo">Assunto</span>
+                  {([["seguranca", "Segurança viária"], ["mobilidade", "Mobilidade"]] as const).map(([k, rot]) => (
+                    <button key={k} className="opcao" aria-pressed={f.assunto === k} onClick={() => mudar({ assunto: f.assunto === k ? "" : k })}>
+                      {rot}
+                      <span>{porAssunto[k]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="grupo-filtro" role="group" aria-label="Esfera">
                 <span className="grupo-rotulo">Esfera</span>
                 {ESFERAS.map((e) => (
