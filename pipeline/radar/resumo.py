@@ -321,8 +321,8 @@ def noticias_das_cidades(noticias: list[dict], cidades: list[str]) -> list[dict]
     return sorted(achadas, key=lambda n: -int(n.get("nota") or 0))
 
 
-def pessoas_com_cidades(cfg, banco) -> list[dict]:
-    """Quem escolheu cidades de interesse e não desligou o e-mail. Sem a coluna "cidades" (cidades.sql não rodado), ninguém."""
+def pessoas_com_cidades(cfg, banco, gerencia: str = "mobilidade") -> list[dict]:
+    """Quem escolheu cidades de interesse, não desligou o e-mail e recebe os e-mails desta gerência. Sem a coluna "cidades" (cidades.sql não rodado), ninguém."""
     if cfg.resumo_para:
         return []
     try:
@@ -332,7 +332,8 @@ def pessoas_com_cidades(cfg, banco) -> list[dict]:
     return [
         {"email": lin["email"], "cidades": lin["cidades"]}
         for lin in linhas
-        if lin.get("email") and lin.get("cidades") and lin.get("recebe_email") is not False and lin.get("gerencias") != []
+        if lin.get("email") and lin.get("cidades") and lin.get("recebe_email") is not False
+        and gerencia in (lin["gerencias"] if lin.get("gerencias") is not None else ["mobilidade"])
     ]
 
 

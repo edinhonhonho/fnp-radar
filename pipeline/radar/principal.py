@@ -362,7 +362,7 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
         if noticias_novas and not cfg.seco and cfg.smtp_usuario and cfg.smtp_senha:
             try:
                 enviados = 0
-                for pessoa in resumo.pessoas_com_cidades(cfg, banco):
+                for pessoa in resumo.pessoas_com_cidades(cfg, banco, gerencia):
                     achadas = resumo.noticias_das_cidades(noticias_novas, pessoa["cidades"])
                     if not achadas:
                         continue
