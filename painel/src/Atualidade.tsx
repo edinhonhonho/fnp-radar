@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Nota } from "./Nota";
 import { api, gerenciaDaVez } from "./api";
+import { MarcaRecorte } from "./MarcaRecorte";
 import { semAcento } from "./formato";
 import { NOME_UF, ROTULO_CATEGORIA, ROTULO_ESCOPO, ROTULO_TEMA, type Categoria, type Escopo, type Noticia } from "./tipos";
 
@@ -339,6 +340,7 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
                       </span>
                       <span className="noticia-esfera">{ROTULO_ESCOPO[n.escopo]}</span>
                       {lugar(n) && <span className="noticia-lugar">{lugar(n)}</span>}
+                      <MarcaRecorte municipio={n.municipio} uf={n.uf} />
                       {n.categoria !== "imprensa" && <span className={`noticia-cat cat-${n.categoria}`}>{n.categoria === "norma" ? "Lei ou norma" : "Governo"}</span>}
                     </div>
                     <h3>

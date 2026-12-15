@@ -1,6 +1,7 @@
 import { VitrineVazia } from "./Esqueleto";
 import { useMemo, useState } from "react";
 import { Nota } from "./Nota";
+import { MarcaRecorte } from "./MarcaRecorte";
 import { diasAte, quandoFoi, textoValor } from "./formato";
 import { Varredura } from "./Varredura";
 import { ROTULO_ESCOPO, ROTULO_TIPO, type Execucao, type Noticia, type Oportunidade, type Status } from "./tipos";
@@ -27,6 +28,7 @@ function Kicker({ n }: { n: Noticia }) {
     <span className="kicker">
       <span className={`esfera-${n.escopo}`}><span className="noticia-esfera">{ROTULO_ESCOPO[n.escopo]}</span></span>
       {lugar(n) && <span>{lugar(n)}</span>}
+      <MarcaRecorte municipio={n.municipio} uf={n.uf} />
     </span>
   );
 }

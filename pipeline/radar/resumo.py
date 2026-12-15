@@ -16,7 +16,7 @@ from email.message import EmailMessage
 
 import httpx
 
-from . import gerencias
+from . import gerencias, municipios
 from .gerencias import AREA, NOMES
 
 log = logging.getLogger("radar")
@@ -51,6 +51,15 @@ def _lugar(n: dict) -> str:
     if n.get("municipio") and n.get("uf"):
         return f"{n['municipio']}, {n['uf']}"
     return n.get("uf") or ""
+
+
+def _selo_fnp(n: dict) -> str:
+    """Selo "Recorte FNP" para o e-mail: notícia de município com 80 mil habitantes ou mais."""
+    m = municipios.do_recorte(n.get("municipio"), n.get("uf"))
+    if not m:
+        return ""
+    return (f' <span style="display:inline-block;padding:1px 8px;border-radius:99px;background:#fbf1cf;color:#6b4e00;'
+            f'font:700 11px/1.5 {FONTE};white-space:nowrap">Recorte FNP</span>')
 
 
 def dividir_noticias(noticias: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -270,7 +279,7 @@ def html_email(itens: list[dict], painel_url: str, noticias: list[dict] | None =
             motivo = (f'<div style="margin-top:12px;padding:9px 12px;border-radius:8px;background:#fdf6e3;font:400 14px/1.5 {FONTE};color:#33415c">'
                       f'<b style="color:{MARINHO}">Por que ler:</b> {html.escape(n["motivo"])}</div>') if n.get("motivo") else ""
             cartoes.append(_cartao(barra, f"""
-<div style="font:700 12px/1.4 {FONTE};color:{cor}">{html.escape(ROTULO_ESCOPO.get(escopo, '') or 'Notícia')}<span style="font-weight:400;color:{TEXTO_2}">{' · ' + html.escape(lugar) if lugar else ''}</span></div>
+<div style="font:700 12px/1.4 {FONTE};color:{cor}">{html.escape(ROTULO_ESCOPO.get(escopo, '') or 'Notícia')}<span style="font-weight:400;color:{TEXTO_2}">{' · ' + html.escape(lugar) if lugar else ''}</span>{_selo_fnp(n)}</div>
 <a href="{html.escape(n['url'])}" style="display:block;margin:5px 0 0;font:800 17px/1.35 {FONTE};color:{MARINHO};text-decoration:none">{html.escape(n['titulo'])}</a>
 <div style="font:400 14px/1.55 {FONTE};color:#33415c;margin:6px 0 0">{html.escape(n.get('resumo') or '')}</div>{motivo}"""))
         corpo.append(_secao("Para ler hoje", "notícias com nota 5", "".join(cartoes)))
@@ -377,7 +386,7 @@ def html_cidades(noticias: list[dict], cidades: list[str], painel_url: str, hoje
     for n in noticias:
         lugar = " · ".join(x for x in [_lugar(n), n.get("veiculo") or ""] if x)
         cartoes.append(_cartao(VERDE, f"""
-<div style="font:700 12px/1.4 {FONTE};color:{VERDE}">Notícia<span style="font-weight:400;color:{TEXTO_2}">{' · ' + html.escape(lugar) if lugar else ''}</span></div>
+<div style="font:700 12px/1.4 {FONTE};color:{VERDE}">Notícia<span style="font-weight:400;color:{TEXTO_2}">{' · ' + html.escape(lugar) if lugar else ''}</span>{_selo_fnp(n)}</div>
 <a href="{html.escape(n['url'])}" style="display:block;margin:5px 0 0;font:800 17px/1.35 {FONTE};color:{MARINHO};text-decoration:none">{html.escape(n['titulo'])}</a>
 <div style="font:400 14px/1.55 {FONTE};color:#33415c;margin:6px 0 0">{html.escape(n.get('resumo') or '')}</div>"""))
     chamada = f"{len(noticias)} {'notícia nova cita' if len(noticias) == 1 else 'notícias novas citam'} as suas cidades."

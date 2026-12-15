@@ -41,3 +41,12 @@ def test_extrair_pega_o_formato_do_ibge_e_corta_em_80_mil():
     saida = extrair(bruto, "2025")
     assert [m["nome"] for m in saida] == ["Rio de Janeiro", "Campinas"]
     assert saida[1]["uf"] == "SP" and saida[1]["populacao"] == 1185000
+
+
+def test_selo_fnp_aparece_no_email_so_para_municipio_do_recorte():
+    from radar import resumo
+
+    municipios.carregar.cache_clear(); municipios._indice.cache_clear()
+    assert "Recorte FNP" in resumo._selo_fnp({"municipio": "Fortaleza", "uf": "CE"})
+    assert resumo._selo_fnp({"municipio": "Abadia dos Dourados", "uf": "MG"}) == ""
+    assert resumo._selo_fnp({"municipio": None, "uf": "CE"}) == ""
