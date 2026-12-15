@@ -1,9 +1,9 @@
--- Disparo diário do robô às 7h17 de Brasília, feito pelo próprio Supabase.
+-- Disparo do robô às 7h17 (rodada com e-mail) e às 12h00 (só notícias, sem e-mail), feito pelo próprio Supabase.
 -- Motivo: o agendamento do GitHub Actions não garante horário e chega a atrasar horas.
 -- O Supabase chama a API do GitHub no horário certo; os horários do GitHub ficam só como reserva.
 --
 -- Antes de rodar: troque COLE_O_TOKEN_AQUI pelo token do GitHub (fine-grained, só o repositório
--- radar-mobilidade, permissão Actions: Read and write). O token fica guardado cifrado no Vault do Supabase.
+-- fnp-radar, permissão Actions: Read and write). O token fica guardado cifrado no Vault do Supabase.
 -- Pode rodar de novo, por exemplo para trocar o token quando ele vencer.
 
 create extension if not exists pg_cron with schema pg_catalog;
@@ -30,12 +30,12 @@ end $$;
 create or replace function public.disparar_radar() returns bigint
 language sql security definer set search_path = public, extensions as $$
   select net.http_post(
-    url := 'https://api.github.com/repos/edinhonhonho/radar-mobilidade/actions/workflows/radar-diario.yml/dispatches',
+    url := 'https://api.github.com/repos/edinhonhonho/fnp-radar/actions/workflows/radar-diario.yml/dispatches',
     headers := jsonb_build_object(
       'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'github_token_radar'),
       'Accept', 'application/vnd.github+json',
       'X-GitHub-Api-Version', '2022-11-28',
-      'User-Agent', 'radar-mobilidade-supabase',
+      'User-Agent', 'fnp-radar-supabase',
       'Content-Type', 'application/json'
     ),
     body := jsonb_build_object('ref', 'main', 'inputs', jsonb_build_object('agendado', 'true'))
@@ -43,8 +43,27 @@ language sql security definer set search_path = public, extensions as $$
 $$;
 revoke execute on function public.disparar_radar() from public, anon, authenticated;
 
+-- Mesma coisa para a rodada do meio-dia: só busca notícias e não manda e-mail.
+create or replace function public.disparar_radar_meio_dia() returns bigint
+language sql security definer set search_path = public, extensions as $$
+  select net.http_post(
+    url := 'https://api.github.com/repos/edinhonhonho/fnp-radar/actions/workflows/radar-diario.yml/dispatches',
+    headers := jsonb_build_object(
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'github_token_radar'),
+      'Accept', 'application/vnd.github+json',
+      'X-GitHub-Api-Version', '2022-11-28',
+      'User-Agent', 'fnp-radar-supabase',
+      'Content-Type', 'application/json'
+    ),
+    body := jsonb_build_object('ref', 'main', 'inputs', jsonb_build_object('meio_dia', 'true'))
+  );
+$$;
+revoke execute on function public.disparar_radar_meio_dia() from public, anon, authenticated;
+
 -- Agenda: 10:17 UTC = 07:17 em Brasília, todos os dias. Rodar de novo só atualiza o horário.
 select cron.schedule('radar-mobilidade-diario', '17 10 * * *', 'select public.disparar_radar()');
+-- 15:00 UTC = 12:00 em Brasília, todos os dias.
+select cron.schedule('radar-meio-dia', '0 15 * * *', 'select public.disparar_radar_meio_dia()');
 
 -- Para testar agora, rode a linha abaixo e confira em GitHub > Actions se uma rodada começou:
 -- select public.disparar_radar();
