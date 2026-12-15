@@ -61,8 +61,15 @@ export function Inicio(props: {
 
   const { manchete, laterais, recentes } = useMemo(() => {
     const todas = noticias ?? [];
-    const daSemana = todas.filter((n) => Date.now() - quando(n) < SEMANA);
-    const base = daSemana.length >= 5 ? daSemana : todas.filter((n) => Date.now() - quando(n) < 4 * SEMANA);
+    // Janela mais curta que traga pelo menos 5 notícias: começa em 1 dia e sobe de dia em dia, até 4 semanas.
+    let base = todas.filter((n) => Date.now() - quando(n) < 4 * SEMANA);
+    for (let d = 1; d <= 28; d++) {
+      const janela = todas.filter((n) => Date.now() - quando(n) < d * 86400000);
+      if (janela.length >= 5) {
+        base = janela;
+        break;
+      }
+    }
     const ordem = [...base].sort(
       (a, b) => Number(b.destaque) - Number(a.destaque) || b.nota - a.nota || b.ocorrencias - a.ocorrencias || quando(b) - quando(a),
     );
@@ -160,7 +167,7 @@ export function Inicio(props: {
             <h2 id="faixa-recentes"><i aria-hidden />Últimas notícias</h2>
             <button className="botao-texto" onClick={() => irPara("atualidade")}>Ver todas em Notícias</button>
           </header>
-          {recentes.length === 0 ? <p className="vazio">Sem outras notícias nesta semana.</p> : (
+          {recentes.length === 0 ? <p className="vazio">Sem outras notícias recentes.</p> : (
             <div className="lista-materias">{recentes.map((n) => <Materia key={n.id} n={n} tamanho="p" />)}</div>
           )}
         </section>
