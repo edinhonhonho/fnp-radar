@@ -11,11 +11,12 @@ import os
 import re
 import smtplib
 import unicodedata
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 
 import httpx
 
+from . import gerencias
 from .gerencias import AREA, NOMES
 
 log = logging.getLogger("radar")
@@ -57,6 +58,37 @@ def dividir_noticias(noticias: list[dict]) -> tuple[list[dict], list[dict]]:
     ler_hoje = sorted([n for n in noticias if int(n.get("nota") or 0) >= 5], key=lambda n: -int(n.get("ocorrencias") or 1))
     outras = sorted([n for n in noticias if int(n.get("nota") or 0) < 5], key=lambda n: (-int(n.get("nota") or 0), -int(n.get("ocorrencias") or 1)))
     return ler_hoje, outras
+
+
+# ---------------------------------------------------------------------------------------------- o que entra no e-mail
+
+def ultimo_email_em(banco, gerencia: str) -> str | None:
+    """Quando terminou a última rodada que mandou o e-mail diário da gerência (None se nunca)."""
+    try:
+        linhas = banco.selecionar("execucoes", {
+            "select": "terminado_em", "status": "in.(ok,parcial)", "estatisticas->>email_enviado": "eq.1",
+            "order": "iniciado_em.desc", **gerencias.filtro(gerencia),
+        }, limite=1)
+    except Exception:  # noqa: BLE001
+        return None
+    return linhas[0]["terminado_em"] if linhas and linhas[0].get("terminado_em") else None
+
+
+def noticias_desde(banco, desde: str | None, gerencia: str, ja_tem: list[dict]) -> list[dict]:
+    """Notícias achadas depois do último e-mail (as das rodadas do meio-dia), sem repetir as que já estão na lista."""
+    if not desde:
+        # Ainda não há rodada marcada como "e-mail enviado" (as de antes desta função): usa as últimas 20 horas,
+        # que cobrem a rodada do meio-dia de ontem sem repetir as notícias do e-mail de ontem de manhã.
+        desde = (datetime.now(timezone.utc) - timedelta(hours=20)).isoformat()
+    limite_dias = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    try:
+        linhas = banco.selecionar("noticias", {
+            "descoberto_em": f"gte.{max(desde, limite_dias)}", "order": "descoberto_em.desc", **gerencias.filtro(gerencia),
+        }, limite=500)
+    except Exception:  # noqa: BLE001
+        return []
+    urls = {n.get("url_canonica") or n.get("url") for n in ja_tem}
+    return [n for n in linhas if (n.get("url_canonica") or n.get("url")) not in urls]
 
 
 # ---------------------------------------------------------------------------------------------- resumo das outras

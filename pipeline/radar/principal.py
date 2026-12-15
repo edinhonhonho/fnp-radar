@@ -91,10 +91,13 @@ def completar_imagens(cfg: Config, banco: Banco, cliente: httpx.Client, ex, limi
     return feitas
 
 
-def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = None, gerencia: str = "mobilidade") -> dict:
+def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = None, gerencia: str = "mobilidade", meio_dia: bool = False) -> dict:
+    """meio_dia=True: rodada só de notícias, sem e-mail; o que ela achar entra no e-mail da manhã seguinte."""
     hoje = hoje or date.today()
     _GERENCIA_ATUAL[0] = gerencia
     ex = Execucao()
+    if meio_dia:
+        ex.estat["meio_dia"] = 1
     execucao_id = None
     if not cfg.seco:
         execucao_id = inserir_tolerante(banco, "execucoes", {"status": "rodando", "gerencia": gerencia}, ("gerencia",), _COLUNAS_AUSENTES)[0]["id"]
@@ -122,6 +125,8 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
              "descoberto_em": f"gte.{desde}", **gerencias.filtro(gerencia)},
             limite=20000,
         )
+        if meio_dia:
+            fontes, buscas, existentes = [], [], []  # a rodada do meio-dia só procura notícias
         vistos = {v["url_hash"] for v in banco.selecionar("vistos", {"select": "url_hash"}, limite=200000)}
         indice = Indice.de(existentes)
         ex.info("Carregado: %d fontes, %d buscas, %d oportunidades recentes, %d links já vistos",
@@ -330,52 +335,15 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
             ex.info("Imagens: não foi possível completar (%s)", str(e)[:150])
 
         # ------------------------------------------------------------------ arrumação
-        if not cfg.seco:
+        if not cfg.seco and not meio_dia:
             limite = (hoje - timedelta(days=30)).isoformat()
             banco.atualizar("oportunidades", {"status": "eq.novo", "prazo": f"lt.{limite}"}, {"status": "arquivado"})
 
         # ------------------------------------------------------------------ resumo
-        destaque = [o for o in novas if o["nota"] >= int(perfil.get("nota_minima_resumo") or 4)]
-        texto_md = resumo.markdown(destaque, ex.estat, noticias_novas, gerencia)
-        resumo.escrever_resumo_actions(texto_md)
-        ler_hoje, outras = resumo.dividir_noticias(noticias_novas)
-        if (destaque or ler_hoje or outras) and not cfg.seco:
-            if not (cfg.smtp_usuario and cfg.smtp_senha):
-                ex.info("E-mail diário desligado: faltam os secrets SMTP_USUARIO e SMTP_SENHA no GitHub")
-            else:
-                try:
-                    para, origem = resumo.destinatarios(cfg, banco, gerencia)
-                    frases = resumo.resumir_outras(cliente, cfg, outras, gerencia)
-                    ok = resumo.enviar_email(
-                        cfg, para, resumo.assunto(destaque, ler_hoje, outras, hoje, gerencia), texto_md,
-                        resumo.html_email(destaque, cfg.painel_url, noticias_novas, frases, hoje, gerencia), gerencia,
-                    )
-                    if ok:
-                        ex.info("E-mail diário enviado para %d pessoas (%s)", len(para), origem)
-                    elif not para:
-                        ex.info("E-mail diário: ninguém da equipe está com o recebimento ligado")
-                    else:
-                        ex.erro("E-mail diário não saiu: confira SMTP_USUARIO e SMTP_SENHA")
-                except Exception as e:  # noqa: BLE001
-                    ex.erro("E-mail diário falhou: %s: %s", type(e).__name__, str(e)[:200])
-        # ------------------------------------------------------------------ cidades de interesse
-        if noticias_novas and not cfg.seco and cfg.smtp_usuario and cfg.smtp_senha:
-            try:
-                enviados = 0
-                for pessoa in resumo.pessoas_com_cidades(cfg, banco, gerencia):
-                    achadas = resumo.noticias_das_cidades(noticias_novas, pessoa["cidades"])
-                    if not achadas:
-                        continue
-                    ok = resumo.enviar_email(
-                        cfg, [pessoa["email"]],
-                        f"{resumo.rotulo(gerencia)}: {len(achadas)} {'notícia cita' if len(achadas) == 1 else 'notícias citam'} as suas cidades",
-                        resumo.texto_cidades(achadas), resumo.html_cidades(achadas, pessoa["cidades"], cfg.painel_url, hoje), gerencia,
-                    )
-                    enviados += 1 if ok else 0
-                if enviados:
-                    ex.info("Aviso de cidades de interesse enviado para %d pessoas", enviados)
-            except Exception as e:  # noqa: BLE001
-                ex.erro("Aviso das cidades falhou: %s: %s", type(e).__name__, str(e)[:200])
+        if meio_dia:
+            ex.info("Rodada do meio-dia: nenhum e-mail sai agora; as %d notícias novas entram no e-mail de amanhã", len(noticias_novas))
+        else:
+            _enviar_emails(cfg, banco, cliente, ex, gerencia, hoje, perfil, novas, noticias_novas)
         ex.info("Fim: %s", dict(ex.estat))
         status = "ok" if ex.erros == 0 else "parcial"
     except Exception as e:  # noqa: BLE001
@@ -394,12 +362,72 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
     return {"status": status, "estatisticas": dict(ex.estat), "novas": novas}
 
 
+
+def _enviar_emails(cfg, banco, cliente, ex, gerencia, hoje, perfil, novas, noticias_novas) -> None:
+    """E-mail diário e avisos de cidades. Leva também as notícias achadas na rodada do meio-dia anterior."""
+    desde = resumo.ultimo_email_em(banco, gerencia)
+    noticias_novas = list(noticias_novas) + resumo.noticias_desde(banco, desde, gerencia, noticias_novas)
+    destaque = [o for o in novas if o["nota"] >= int(perfil.get("nota_minima_resumo") or 4)]
+    texto_md = resumo.markdown(destaque, ex.estat, noticias_novas, gerencia)
+    resumo.escrever_resumo_actions(texto_md)
+    ler_hoje, outras = resumo.dividir_noticias(noticias_novas)
+    if (destaque or ler_hoje or outras) and not cfg.seco:
+        if not (cfg.smtp_usuario and cfg.smtp_senha):
+            ex.info("E-mail diário desligado: faltam os secrets SMTP_USUARIO e SMTP_SENHA no GitHub")
+        else:
+            try:
+                para, origem = resumo.destinatarios(cfg, banco, gerencia)
+                frases = resumo.resumir_outras(cliente, cfg, outras, gerencia)
+                ok = resumo.enviar_email(
+                    cfg, para, resumo.assunto(destaque, ler_hoje, outras, hoje, gerencia), texto_md,
+                    resumo.html_email(destaque, cfg.painel_url, noticias_novas, frases, hoje, gerencia), gerencia,
+                )
+                if ok:
+                    ex.estat["email_enviado"] = 1  # a próxima rodada da manhã leva só o que vier depois deste e-mail
+                    ex.info("E-mail diário enviado para %d pessoas (%s)", len(para), origem)
+                elif not para:
+                    ex.info("E-mail diário: ninguém da equipe está com o recebimento ligado")
+                else:
+                    ex.erro("E-mail diário não saiu: confira SMTP_USUARIO e SMTP_SENHA")
+            except Exception as e:  # noqa: BLE001
+                ex.erro("E-mail diário falhou: %s: %s", type(e).__name__, str(e)[:200])
+    # ------------------------------------------------------------------ cidades de interesse
+    if noticias_novas and not cfg.seco and cfg.smtp_usuario and cfg.smtp_senha:
+        try:
+            enviados = 0
+            for pessoa in resumo.pessoas_com_cidades(cfg, banco, gerencia):
+                achadas = resumo.noticias_das_cidades(noticias_novas, pessoa["cidades"])
+                if not achadas:
+                    continue
+                ok = resumo.enviar_email(
+                    cfg, [pessoa["email"]],
+                    f"{resumo.rotulo(gerencia)}: {len(achadas)} {'notícia cita' if len(achadas) == 1 else 'notícias citam'} as suas cidades",
+                    resumo.texto_cidades(achadas), resumo.html_cidades(achadas, pessoa["cidades"], cfg.painel_url, hoje), gerencia,
+                )
+                enviados += 1 if ok else 0
+            if enviados:
+                ex.info("Aviso de cidades de interesse enviado para %d pessoas", enviados)
+        except Exception as e:  # noqa: BLE001
+            ex.erro("Aviso das cidades falhou: %s: %s", type(e).__name__, str(e)[:200])
+
+
 def ja_rodou_hoje(banco: Banco, agora_utc: datetime | None = None, gerencia: str = "mobilidade") -> bool:
     """Diz se já houve uma rodada completa da gerência hoje, no horário de Brasília (UTC-3)."""
     agora_utc = agora_utc or datetime.now(timezone.utc)
     meia_noite_brt = (agora_utc - timedelta(hours=3)).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(hours=3)
     linhas = banco.selecionar("execucoes", {
         "select": "id", "status": "in.(ok,parcial)",
+        "iniciado_em": f"gte.{meia_noite_brt.isoformat()}", "estatisticas->>meio_dia": "is.null", **gerencias.filtro(gerencia),
+    }, limite=1)
+    return bool(linhas)
+
+
+def ja_rodou_meio_dia(banco: Banco, agora_utc: datetime | None = None, gerencia: str = "mobilidade") -> bool:
+    """Diz se a rodada do meio-dia da gerência já aconteceu hoje (horário de Brasília)."""
+    agora_utc = agora_utc or datetime.now(timezone.utc)
+    meia_noite_brt = (agora_utc - timedelta(hours=3)).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(hours=3)
+    linhas = banco.selecionar("execucoes", {
+        "select": "id", "status": "in.(ok,parcial)", "estatisticas->>meio_dia": "eq.1",
         "iniciado_em": f"gte.{meia_noite_brt.isoformat()}", **gerencias.filtro(gerencia),
     }, limite=1)
     return bool(linhas)
@@ -410,6 +438,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seco", action="store_true", help="não grava nada no banco (teste)")
     ap.add_argument("--agendado", action="store_true",
                     help="rodada automática: não faz nada se já houve uma rodada completa hoje")
+    ap.add_argument("--meio-dia", action="store_true", dest="meio_dia",
+                    help="rodada do meio-dia: só notícias, sem e-mail (o que achar vai no e-mail da manhã seguinte)")
     ap.add_argument("--gerencia", choices=list(gerencias.GERENCIAS), help="roda só uma gerência (padrão: as duas)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -434,8 +464,19 @@ def main(argv: list[str] | None = None) -> int:
         # e o e-mail sairia à meia-noite em vez de às 7h.
         log.info("Antes das 7h em Brasília: a rodada automática espera o horário da manhã.")
         return 0
+    if args.meio_dia and not cfg.seco and (datetime.now(timezone.utc) - timedelta(hours=3)).hour < 12:
+        log.info("Antes do meio-dia em Brasília: a rodada do meio-dia espera o horário.")
+        return 0
     with cliente_http() as cliente:
         for g in fazer:
+            if args.meio_dia:
+                if not cfg.seco and ja_rodou_meio_dia(banco, gerencia=g):
+                    log.info("%s: a rodada do meio-dia já aconteceu hoje; esta tentativa não faz nada.", gerencias.NOMES[g])
+                    continue
+                res = rodar(cfg, banco, cliente, gerencia=g, meio_dia=True)
+                if res["status"] == "erro":
+                    codigo = 1
+                continue
             if args.agendado and not cfg.seco and ja_rodou_hoje(banco, gerencia=g):
                 log.info("%s: já houve uma rodada completa hoje; esta tentativa agendada não faz nada.", gerencias.NOMES[g])
                 continue

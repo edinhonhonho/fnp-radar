@@ -1,0 +1,33 @@
+name: Atualizar municípios do recorte FNP
+
+on:
+  schedule:
+    - cron: "30 9 1 * *"   # dia 1 de cada mês; o IBGE publica a estimativa nova uma vez por ano
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install httpx
+      - name: Baixar a estimativa mais recente do IBGE
+        run: python pipeline/atualizar_municipios.py
+      - name: Guardar se mudou
+        run: |
+          if git diff --quiet; then
+            echo "Sem mudança na lista."
+          else
+            git config user.name "Radar FNP"
+            git config user.email "radar@users.noreply.github.com"
+            git add pipeline/radar/dados/municipios_fnp.json painel/src/municipiosFnp.json
+            git commit -m "Municípios do recorte FNP: estimativa mais recente do IBGE"
+            git push
+          fi

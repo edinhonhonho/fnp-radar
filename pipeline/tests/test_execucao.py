@@ -20,6 +20,14 @@ class BancoFalso:
         for campo, cond in params.items():
             if cond == "is.true":
                 linhas = [l for l in linhas if l.get(campo, True)]
+            if "->>" in campo:
+                col, chave = campo.split("->>")
+                if cond == "is.null":
+                    linhas = [l for l in linhas if (l.get(col) or {}).get(chave) is None]
+                elif cond.startswith("eq."):
+                    linhas = [l for l in linhas if str((l.get(col) or {}).get(chave)) == cond[3:]]
+            elif cond.startswith("gte.") and campo in ("descoberto_em", "iniciado_em"):
+                linhas = [l for l in linhas if str(l.get(campo) or "9") >= cond[4:]]
         if params.get("id", "").startswith("eq."):
             linhas = [l for l in linhas if str(l["id"]) == params["id"][3:]]
         return [dict(l) for l in linhas]
@@ -506,3 +514,100 @@ def test_noticias_das_cidades_ignoram_acento_e_respeitam_a_uf():
     assert resumo.noticias_das_cidades(noticias, ["Fortaleza, MA"]) == []
     assert [n["url"] for n in resumo.noticias_das_cidades(noticias, ["Fortaleza, CE"])] == ["u1"]
     assert resumo.noticias_das_cidades(noticias, []) == []
+
+
+def test_email_da_manha_leva_as_noticias_do_meio_dia_e_so_depois_do_ultimo_email():
+    from radar import resumo
+
+    chamadas = []
+
+    class B:
+        def selecionar(self, tabela, params=None, limite=0):
+            chamadas.append((tabela, params))
+            if tabela == "execucoes":
+                return [{"terminado_em": "2026-12-14T10:30:00+00:00"}]
+            return [
+                {"url_canonica": "https://a", "titulo": "já está na lista"},
+                {"url_canonica": "https://b", "titulo": "achada ao meio-dia"},
+            ]
+
+    desde = resumo.ultimo_email_em(B(), "mobilidade")
+    assert desde == "2026-12-14T10:30:00+00:00"
+    assert chamadas[0][1]["estatisticas->>email_enviado"] == "eq.1"
+    extra = resumo.noticias_desde(B(), desde, "mobilidade", [{"url_canonica": "https://a"}])
+    assert [n["url_canonica"] for n in extra] == ["https://b"]
+    assert chamadas[1][1]["descoberto_em"].startswith("gte.2026-12-")
+    # sem nenhum e-mail marcado ainda, olha as últimas 20 horas
+    chamadas.clear()
+    resumo.noticias_desde(B(), None, "mobilidade", [])
+    assert chamadas[0][1]["descoberto_em"].startswith("gte.")
+
+
+def test_rodada_do_meio_dia_nao_conta_como_a_rodada_da_manha():
+    from datetime import datetime, timezone
+    from radar.principal import ja_rodou_hoje, ja_rodou_meio_dia
+
+    vistos = []
+
+    class B:
+        def selecionar(self, tabela, params=None, limite=0):
+            vistos.append(params)
+            return []
+
+    agora = datetime(2026, 12, 15, 16, 0, tzinfo=timezone.utc)
+    ja_rodou_hoje(B(), agora)
+    ja_rodou_meio_dia(B(), agora)
+    assert vistos[0]["estatisticas->>meio_dia"] == "is.null"
+    assert vistos[1]["estatisticas->>meio_dia"] == "eq.1"
+
+
+def test_rodada_do_meio_dia_nao_manda_email_e_a_da_manha_leva_as_noticias_dela(monkeypatch):
+    from radar import resumo
+
+    enviados = []
+
+    class SMTPFalso:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def login(self, u, s): pass
+        def send_message(self, msg): enviados.append(msg)
+
+    monkeypatch.setattr(resumo.smtplib, "SMTP_SSL", SMTPFalso)
+    feeds = {"atual": """<?xml version="1.0"?><rss><channel>
+    <item><title>Meio-dia: Contran muda regra - Jornal A</title><link>https://news.google.com/meiodia1</link>
+      <source url="https://a.com">Jornal A</source><description>trânsito</description></item></channel></rss>"""}
+
+    def responder(req):
+        url = str(req.url)
+        if "news.google.com/rss" in url:
+            return httpx.Response(200, text=feeds["atual"], headers={"content-type": "application/rss+xml"})
+        if url.endswith("/chat/completions"):
+            prompt = json.loads(req.content)["messages"][0]["content"]
+            if "Resuma o dia" in prompt:
+                return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"frases": ["Resumo."]})}}]})
+            itens = []
+            for bloco in prompt.split("--- id: ")[1:]:
+                itens.append({"id": bloco.split("\n", 1)[0].strip(), "relevante": True, "titulo": "Contran muda regra",
+                              "escopo": "federal", "nota": 5, "resumo": "r", "motivo": "Muda a regra"})
+            return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"itens": itens})}}]})
+        return httpx.Response(404)
+
+    banco = BancoFalso({
+        "perfil": [], "fontes": [], "oportunidades": [], "vistos": [], "execucoes": [], "noticias": [],
+        "buscas": [{"id": 1, "consulta": "mobilidade urbana", "motor": "google_news", "idioma": "pt", "ativo": True, "secao": "atualidade"}],
+        "membros": [{"email": "ana@fnp.org.br", "ativo": True, "recebe_email": True}],
+    })
+    cfg = config()
+    cfg.smtp_usuario, cfg.smtp_senha, cfg.painel_url = "radar@fnp.org.br", "x", "https://radar.fnp.org.br"
+    with httpx.Client(transport=httpx.MockTransport(responder)) as cliente:
+        r1 = rodar(cfg, banco, cliente, hoje=date(2026, 12, 15), meio_dia=True)
+        assert r1["status"] == "ok"
+        assert enviados == []
+        assert r1["estatisticas"]["meio_dia"] == 1
+        # amanhã de manhã: nada de novo na busca, mas a notícia do meio-dia vai no e-mail
+        feeds["atual"] = '<?xml version="1.0"?><rss><channel></channel></rss>'
+        r2 = rodar(cfg, banco, cliente, hoje=date(2026, 12, 16))
+    assert r2["estatisticas"].get("email_enviado") == 1
+    assert len(enviados) == 1
+    assert "Contran muda regra" in enviados[0].get_body(("html",)).get_content()

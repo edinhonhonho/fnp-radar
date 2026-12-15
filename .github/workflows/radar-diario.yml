@@ -8,6 +8,9 @@ on:
     - cron: "17 11 * * *"   # 08:17
     - cron: "17 12 * * *"   # 09:17
     - cron: "17 14 * * *"   # 11:17
+    # Rodada do meio-dia: só procura notícias e não manda e-mail; o que achar entra no e-mail da manhã seguinte.
+    - cron: "17 15 * * *"   # 12:17
+    - cron: "17 16 * * *"   # 13:17 (reserva)
   workflow_dispatch:
     inputs:
       seco:
@@ -16,6 +19,10 @@ on:
         default: false
       agendado:
         description: "Rodada automática (não faz nada se já rodou hoje)"
+        type: boolean
+        default: false
+      meio_dia:
+        description: "Rodada do meio-dia: só notícias, sem e-mail"
         type: boolean
         default: false
 
@@ -68,6 +75,8 @@ jobs:
           done
           if [ "${{ inputs.seco }}" = "true" ]; then
             python -m radar --seco
+          elif [ "${{ inputs.meio_dia }}" = "true" ] || [ "${{ github.event.schedule }}" = "17 15 * * *" ] || [ "${{ github.event.schedule }}" = "17 16 * * *" ]; then
+            python -m radar --meio-dia
           elif [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.agendado }}" = "true" ]; then
             python -m radar --agendado
           else
