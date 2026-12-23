@@ -149,6 +149,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
   // Sem escolha guardada, abre na primeira gerência da pessoa (ou mobilidade).
   const minhas = membros.find((m) => m.email.toLowerCase() === eu.toLowerCase())?.gerencias;
   const gerenciaAtiva: Gerencia = gerencia ?? minhas?.[0] ?? "mobilidade";
+  const minhasCidades = membros.find((m) => m.email.toLowerCase() === eu.toLowerCase())?.cidades ?? [];
   definirGerencia(gerenciaAtiva);
   const trocarGerencia = useCallback((g: Gerencia) => {
     setGerencia(g);
@@ -303,7 +304,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
             {tela === "inicio" && (
               <Inicio
                 itens={itens} abertas={abertas} noticias={noticias} horizonte={horizonte} setHorizonte={setHorizonte} execucoes={execucoes}
-                aoAbrir={abrir} gaveta={gaveta} irPara={irPara}
+                aoAbrir={abrir} gaveta={gaveta} irPara={irPara} cidades={minhasCidades}
                 irParaTriagem={(visao) => { setFiltros({ ...FILTROS_PADRAO, visao }); irPara("triagem"); }}
               />
             )}

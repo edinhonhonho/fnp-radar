@@ -2,6 +2,7 @@ import { VitrineVazia } from "./Esqueleto";
 import { useMemo, useState } from "react";
 import { Nota } from "./Nota";
 import { MarcaRecorte } from "./MarcaRecorte";
+import { noticiasDasCidades } from "./cidades";
 import { diasAte, quandoFoi, textoValor } from "./formato";
 import { Varredura } from "./Varredura";
 import { ROTULO_ESCOPO, ROTULO_TIPO, type Execucao, type Noticia, type Oportunidade, type Status } from "./tipos";
@@ -57,8 +58,9 @@ export function Inicio(props: {
   gaveta: number | null;
   irPara: (t: "triagem" | "sinais" | "atualidade") => void;
   irParaTriagem: (visao: Status) => void;
+  cidades: string[];
 }) {
-  const { itens, abertas, noticias, execucoes, aoAbrir, irPara } = props;
+  const { itens, abertas, noticias, execucoes, aoAbrir, irPara, cidades } = props;
   const ultima = execucoes[0];
 
   const { manchete, laterais, recentes } = useMemo(() => {
@@ -82,6 +84,14 @@ export function Inicio(props: {
     const recentes = [...resto].sort((a, b) => quando(b) - quando(a)).slice(0, 8);
     return { manchete: primeira, laterais, recentes };
   }, [noticias]);
+
+  // Notícias das últimas duas semanas que citam as cidades da pessoa: destaque da equipe, nota e data, nessa ordem.
+  const dasCidades = useMemo(() => {
+    const recentes = (noticias ?? []).filter((n) => Date.now() - quando(n) < 2 * SEMANA);
+    return noticiasDasCidades(recentes, cidades)
+      .sort((a, b) => Number(b.destaque) - Number(a.destaque) || b.nota - a.nota || quando(b) - quando(a))
+      .slice(0, 5);
+  }, [noticias, cidades]);
 
   const prazos = useMemo(
     () =>
@@ -129,6 +139,22 @@ export function Inicio(props: {
         </section>
       ) : (
         <p className="vazio">{noticias === null ? "A seção Notícias ainda não foi ativada neste banco." : "Nenhuma notícia recente. O robô traz as novas a cada rodada."}</p>
+      )}
+
+      {noticias && (
+        <section className="painel-secao f-noticias secao-cidades" aria-labelledby="faixa-cidades">
+          <header className="faixa-cabeca">
+            <h2 id="faixa-cidades"><i aria-hidden />Notícias das suas cidades</h2>
+            {cidades.length > 0 && <span className="cidades-resumo">{cidades.map((c) => c.replace(/\s*[,/]\s*[A-Za-z]{2}$/, "")).join(", ")}</span>}
+          </header>
+          {cidades.length === 0 ? (
+            <VitrineVazia titulo="Nenhuma cidade escolhida" texto="No menu da sua foto, em cidades de interesse, inclua as cidades que você acompanha. As notícias delas aparecem aqui." />
+          ) : dasCidades.length === 0 ? (
+            <VitrineVazia titulo="Nenhuma notícia das suas cidades nas últimas duas semanas" />
+          ) : (
+            <div className="lista-materias">{dasCidades.map((n) => <Materia key={n.id} n={n} tamanho="p" />)}</div>
+          )}
+        </section>
       )}
 
       <section className="faixa f-oportunidades" aria-labelledby="faixa-prazos">

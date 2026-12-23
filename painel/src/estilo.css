@@ -1198,3 +1198,7 @@ button.chip-g:hover { border-color: var(--marinho); color: var(--marinho); }
 .opcao-destaque { margin-left: 0; }
 
 .marca-fnp { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 99px; background: #fbf1cf; color: #6b4e00; font-size: var(--t-12); font-weight: 700; line-height: 1.5; white-space: nowrap; cursor: help; }
+
+/* Início: notícias das cidades da pessoa */
+.secao-cidades { margin-top: 28px; }
+.secao-cidades .cidades-resumo { color: var(--texto-2, #5b6472); font-size: var(--t-14, 14px); text-align: right; }
