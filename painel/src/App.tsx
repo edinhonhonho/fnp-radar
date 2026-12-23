@@ -149,6 +149,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
   // Sem escolha guardada, abre na primeira gerência da pessoa (ou mobilidade).
   const minhas = membros.find((m) => m.email.toLowerCase() === eu.toLowerCase())?.gerencias;
   const gerenciaAtiva: Gerencia = gerencia ?? minhas?.[0] ?? "mobilidade";
+  const [cidadeFoco, setCidadeFoco] = useState("");
   const minhasCidades = membros.find((m) => m.email.toLowerCase() === eu.toLowerCase())?.cidades ?? [];
   definirGerencia(gerenciaAtiva);
   const trocarGerencia = useCallback((g: Gerencia) => {
@@ -305,6 +306,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
               <Inicio
                 itens={itens} abertas={abertas} noticias={noticias} horizonte={horizonte} setHorizonte={setHorizonte} execucoes={execucoes}
                 aoAbrir={abrir} gaveta={gaveta} irPara={irPara} cidades={minhasCidades}
+                verCidade={(c) => { setCidadeFoco(c); irPara("atualidade"); }}
                 irParaTriagem={(visao) => { setFiltros({ ...FILTROS_PADRAO, visao }); irPara("triagem"); }}
               />
             )}
@@ -316,7 +318,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
             )}
             {tela === "sinais" && <Sinais itens={itens} aoAbrir={abrir} />}
             {tela === "atualidade" && (
-              <Atualidade key={gerenciaAtiva} noticias={noticias} setNoticias={(fn) => setNoticias((l) => (l ? fn(l) : l))} podeEditar={podeEditar} aoErro={erro} />
+              <Atualidade key={gerenciaAtiva} cidadeInicial={cidadeFoco} aoUsarCidade={() => setCidadeFoco("")} noticias={noticias} setNoticias={(fn) => setNoticias((l) => (l ? fn(l) : l))} podeEditar={podeEditar} aoErro={erro} />
             )}
             {tela === "config" && (
               <Configuracoes key={gerenciaAtiva} secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} gerencia={gerenciaAtiva} itens={itens} membros={membros} foto={foto} aoMudarMembros={carregarMembros} aoErro={erro} aoAviso={aviso} />

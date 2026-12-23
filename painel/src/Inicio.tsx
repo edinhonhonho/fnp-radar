@@ -59,8 +59,9 @@ export function Inicio(props: {
   irPara: (t: "triagem" | "sinais" | "atualidade") => void;
   irParaTriagem: (visao: Status) => void;
   cidades: string[];
+  verCidade: (cidade: string) => void;
 }) {
-  const { itens, abertas, noticias, execucoes, aoAbrir, irPara, cidades } = props;
+  const { itens, abertas, noticias, execucoes, aoAbrir, irPara, cidades, verCidade } = props;
   const ultima = execucoes[0];
 
   const { manchete, laterais, recentes } = useMemo(() => {
@@ -145,7 +146,13 @@ export function Inicio(props: {
         <section className="painel-secao f-noticias secao-cidades" aria-labelledby="faixa-cidades">
           <header className="faixa-cabeca">
             <h2 id="faixa-cidades"><i aria-hidden />Notícias das suas cidades</h2>
-            {cidades.length > 0 && <span className="cidades-resumo">{cidades.map((c) => c.replace(/\s*[,/]\s*[A-Za-z]{2}$/, "")).join(", ")}</span>}
+            {cidades.length > 0 && (
+              <span className="cidades-chips">
+                {cidades.map((c) => (
+                  <button key={c} onClick={() => verCidade(c)} title={`Ver todas as notícias de ${c}`}>{c.replace(/\s*[,/]\s*[A-Za-z]{2}$/, "")}</button>
+                ))}
+              </span>
+            )}
           </header>
           {cidades.length === 0 ? (
             <VitrineVazia titulo="Nenhuma cidade escolhida" texto="No menu da sua foto, em cidades de interesse, inclua as cidades que você acompanha. As notícias delas aparecem aqui." />

@@ -76,13 +76,15 @@ export function Triagem({ itens, membros, eu, filtros, setFiltros, selecionado, 
   const lista = useRef<HTMLOListElement>(null);
   const [mostrarDetalheMovel, setMostrarDetalheMovel] = useState(false);
   const [maisFiltros, setMaisFiltros] = useState(false);
+  // O guia "o que é cada tipo" abre sozinho só na primeira vez que a pessoa entra na página; depois fica recolhido
+  // e volta pelo botão "O que é cada tipo?".
   const [guia, setGuia] = useState(() => {
-    try { return localStorage.getItem("radar:guia-tipos") !== "fechado"; } catch { return true; }
+    try { return localStorage.getItem("radar:guia-tipos") === null; } catch { return false; }
   });
-  const mostrarGuia = (v: boolean) => {
-    setGuia(v);
-    try { localStorage.setItem("radar:guia-tipos", v ? "aberto" : "fechado"); } catch { /* sem armazenamento */ }
-  };
+  useEffect(() => {
+    try { localStorage.setItem("radar:guia-tipos", "visto"); } catch { /* sem armazenamento */ }
+  }, []);
+  const mostrarGuia = setGuia;
 
   const filtradas = useMemo(() => {
     const q = semAcento(filtros.texto.trim());

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Nota } from "./Nota";
 import { api } from "./api";
+import { SeletorResponsavel } from "./Responsavel";
 import { dataCurta, dominio, nomeCurto, quandoFoi, textoPrazo, textoValor } from "./formato";
 import {
   ROTULO_ABRANGENCIA, ROTULO_ELEGIVEL, ROTULO_TEMA, ROTULO_STATUS, ROTULO_TIPO, rotuloStatus,
@@ -145,17 +146,10 @@ export function Detalhe({ o, membros, aoMudar, aoErro, podeEditar }: Props) {
             </div>
           </div>
         )}
-        <label className="responsavel">
+        <div className="responsavel">
           <span>Responsável</span>
-          <select disabled={!podeEditar} value={o.responsavel ?? ""} onChange={(e) => mudar({ responsavel: e.target.value || null })}>
-            <option value="">Ninguém ainda</option>
-            {membros.map((m) => (
-              <option key={m.email} value={m.email}>
-                {m.nome || m.email}
-              </option>
-            ))}
-          </select>
-        </label>
+          <SeletorResponsavel membros={membros} valor={o.responsavel ?? null} desabilitado={!podeEditar} aoEscolher={(email) => mudar({ responsavel: email })} />
+        </div>
         {!podeEditar && <p className="so-leitura">Você vê tudo, mas só admins da equipe mudam a decisão, o responsável e as anotações.</p>}
       </section>
 

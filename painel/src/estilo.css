@@ -1202,3 +1202,22 @@ button.chip-g:hover { border-color: var(--marinho); color: var(--marinho); }
 /* Início: notícias das cidades da pessoa */
 .secao-cidades { margin-top: 28px; }
 .secao-cidades .cidades-resumo { color: var(--texto-2, #5b6472); font-size: var(--t-14, 14px); text-align: right; }
+
+/* Responsável: lista com foto e primeiro nome */
+.resp { position: relative; }
+.resp-gatilho { display: inline-flex; align-items: center; gap: 8px; min-width: 200px; padding: 5px 10px 5px 6px; border: 1px solid var(--linha-forte); border-radius: 99px; background: var(--painel); color: var(--texto); font: inherit; font-weight: 600; cursor: pointer; }
+.resp-gatilho:disabled { cursor: default; opacity: .75; }
+.resp-gatilho svg { width: 16px; height: 16px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.resp .avatar { width: 26px; height: 26px; font-size: 12px; flex: none; }
+.resp .avatar-vazio { background: transparent; border: 1px dashed var(--linha-forte); color: var(--texto-2); }
+.resp-menu { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; min-width: 100%; max-height: 280px; overflow: auto; padding: 4px; border: 1px solid var(--linha-forte); border-radius: 12px; background: var(--painel); box-shadow: 0 10px 28px #0b1b3a26; }
+.resp-opcao { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px 6px 6px; border: 0; border-radius: 8px; background: none; color: var(--texto); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.resp-opcao:hover, .resp-opcao:focus-visible { background: var(--fundo-2, #eef2f8); outline: none; }
+.resp-opcao[aria-selected="true"] { background: var(--fundo-2, #eef2f8); }
+
+/* Notícias filtradas por uma cidade (vem do Início) e as cidades clicáveis no Início */
+.cidade-filtro { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 12px; border-radius: 99px; background: var(--azul-claro, #e4ecfb); color: var(--azul, #1d4ed8); font-weight: 600; }
+.cidade-filtro button { border: 0; background: none; color: inherit; cursor: pointer; font: inherit; padding: 0 8px; }
+.cidades-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.cidades-chips button { padding: 3px 12px; border: 1px solid var(--linha-forte); border-radius: 99px; background: var(--painel); color: var(--texto); font: inherit; font-size: var(--t-14, 14px); font-weight: 600; cursor: pointer; }
+.cidades-chips button:hover, .cidades-chips button:focus-visible { border-color: var(--azul, #1d4ed8); color: var(--azul, #1d4ed8); }

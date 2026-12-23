@@ -3,9 +3,13 @@ import { Nota } from "./Nota";
 import { api, gerenciaDaVez } from "./api";
 import { MarcaRecorte } from "./MarcaRecorte";
 import { semAcento } from "./formato";
+import { noticiasDasCidades, separarCidade } from "./cidades";
 import { NOME_UF, ROTULO_CATEGORIA, ROTULO_ESCOPO, ROTULO_TEMA, type Categoria, type Escopo, type Noticia } from "./tipos";
 
 interface Props {
+  /** Cidade escolhida no Início: abre a página já filtrada por ela, com um mês de notícias. */
+  cidadeInicial?: string;
+  aoUsarCidade?: () => void;
   noticias: Noticia[] | null;
   setNoticias: (fn: (lista: Noticia[]) => Noticia[]) => void;
   podeEditar: boolean;
@@ -67,6 +71,7 @@ interface Filtros {
   categorias: Categoria[];
   uf: string;
   municipio: string;
+  cidade: string;
   tema: string;
   assunto: "" | "seguranca" | "mobilidade";
   dias: number;
@@ -74,14 +79,15 @@ interface Filtros {
   ordem: "prioridade" | "recentes";
 }
 
-const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", tema: "", assunto: "", dias: 1, destaques: false, ordem: "prioridade" };
+const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", cidade: "", tema: "", assunto: "", dias: 1, destaques: false, ordem: "prioridade" };
 
-export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props) {
-  const [f, setF] = useState<Filtros>(PADRAO);
+export function Atualidade({ cidadeInicial = "", aoUsarCidade, noticias, setNoticias, podeEditar, aoErro }: Props) {
+  const [f, setF] = useState<Filtros>(() => (cidadeInicial ? { ...PADRAO, cidade: cidadeInicial, dias: 30 } : PADRAO));
+  useEffect(() => { if (cidadeInicial) aoUsarCidade?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const mudar = (v: Partial<Filtros>) => setF((x) => ({ ...x, ...v }));
 
   // Período inicial: 1 dia; se não houver nada, 2 dias, e assim por diante, até achar notícias.
-  const periodoAuto = useRef(true);
+  const periodoAuto = useRef(!cidadeInicial);
   useEffect(() => {
     if (!noticias || !periodoAuto.current) return;
     periodoAuto.current = false;
@@ -107,10 +113,11 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
       if (quando(n).getTime() < limite) return false;
       if (f.destaques && !n.destaque) return false;
       if (f.tema && !n.temas.includes(f.tema)) return false;
+      if (f.cidade && noticiasDasCidades([n], [f.cidade]).length === 0) return false;
       if (termo && !semAcento(`${n.titulo} ${n.resumo ?? ""} ${n.veiculo ?? ""} ${n.municipio ?? ""}`).includes(termo)) return false;
       return true;
     });
-  }, [noticias, f.dias, f.destaques, f.tema, f.texto]);
+  }, [noticias, f.dias, f.destaques, f.tema, f.texto, f.cidade]);
 
   const base = useMemo(
     () => baseTodas.filter((n) => !comAssunto || f.assunto === "" || (f.assunto === "seguranca") === seguranca(n)),
@@ -314,6 +321,12 @@ export function Atualidade({ noticias, setNoticias, podeEditar, aoErro }: Props)
             <span>
               {lista.length === 1 ? "1 notícia" : `${lista.length} notícias`} {f.dias === 1 ? "nas últimas 24 horas" : `nos últimos ${f.dias} dias`}
             </span>
+            {f.cidade && (
+              <span className="cidade-filtro">
+                Cidade: {separarCidade(f.cidade).nome}
+                <button aria-label="Tirar o filtro de cidade" onClick={() => mudar({ cidade: "" })}>×</button>
+              </span>
+            )}
             {temFiltro && (
               <button className="botao-texto" onClick={() => setF({ ...PADRAO, dias: f.dias, ordem: f.ordem })}>Limpar filtros</button>
             )}
