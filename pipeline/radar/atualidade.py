@@ -402,7 +402,7 @@ def rodar(cfg, banco, cliente: httpx.Client, buscas: list[dict], ex, hoje: date,
             candidatos += achados
         except Exception as e:  # noqa: BLE001
             ex.erro("Atualidade [%s] %s falhou: %s", busca["motor"], busca["consulta"], str(e)[:200])
-        time.sleep(1)
+        time.sleep(2)
 
     # ------------------------------------------------------------------ repetidas
     fila: list[dict] = []

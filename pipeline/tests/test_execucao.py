@@ -705,3 +705,27 @@ def test_cidades_de_interesse_viram_buscas_da_gerencia():
     busca = resumo.buscas_das_cidades(["Fortaleza"], "meio_ambiente")[0]
     assert busca["consulta"].startswith('"Fortaleza" (clima OR') and busca["motor"] == "google_news" and busca["secao"] == "atualidade"
     assert "ônibus" in resumo.buscas_das_cidades(["Fortaleza"], "mobilidade")[0]["consulta"]
+
+
+def test_google_noticias_tenta_de_novo_depois_do_429(monkeypatch):
+    from radar import coleta
+
+    esperas, chamadas = [], []
+    monkeypatch.setattr(coleta.time, "sleep", lambda n: esperas.append(n))
+    rss = b'<?xml version="1.0"?><rss version="2.0"><channel><item><title>Pelotas muda o onibus</title><link>https://x.com/a</link></item></channel></rss>'
+
+    def responder(req):
+        chamadas.append(1)
+        return httpx.Response(429) if len(chamadas) < 3 else httpx.Response(200, content=rss)
+
+    with httpx.Client(transport=httpx.MockTransport(responder)) as c:
+        achados = coleta.buscar_google_news(c, "Pelotas onibus", "pt")
+    assert len(achados) == 1 and esperas == [8, 20]
+
+    chamadas.clear()
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(429))) as c:
+        try:
+            coleta.buscar_google_news(c, "Pelotas onibus", "pt")
+            assert False
+        except httpx.HTTPStatusError:
+            pass

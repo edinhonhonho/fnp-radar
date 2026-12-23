@@ -266,7 +266,12 @@ def buscar_google_news(cliente: httpx.Client, consulta: str, idioma: str) -> lis
     regiao = {"pt": ("pt-BR", "BR", "BR:pt-419"), "en": ("en-US", "US", "US:en"), "es": ("es-419", "MX", "MX:es-419")}
     hl, gl, ceid = regiao.get(idioma, regiao["pt"])
     url = f"https://news.google.com/rss/search?q={quote_plus(consulta + ' when:7d')}&hl={hl}&gl={gl}&ceid={ceid}"
-    r = cliente.get(url, timeout=30)
+    # O Google Notícias responde 429 quando as buscas vêm coladas: espera um pouco e tenta de novo.
+    for espera in (8, 20, None):
+        r = cliente.get(url, timeout=30)
+        if r.status_code != 429 or espera is None:
+            break
+        time.sleep(espera)
     r.raise_for_status()
     feed = feedparser.parse(r.content)
     candidatos = []
