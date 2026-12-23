@@ -118,6 +118,12 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
         tem_atualidade = any("secao" in b for b in todas_buscas) or any("secao" in f for f in todas_fontes)
         buscas = [b for b in todas_buscas if b.get("secao", "oportunidades") == "oportunidades" and b["motor"] != "camara"]
         buscas_atualidade = [b for b in todas_buscas if b.get("secao") == "atualidade"]
+        if tem_atualidade:
+            # As cidades que a equipe pediu para acompanhar também viram buscas, juntas com as palavras do tema.
+            cidades_busca = resumo.cidades_para_buscar(banco, gerencia)
+            buscas_atualidade += resumo.buscas_das_cidades(cidades_busca, gerencia)
+            if cidades_busca:
+                ex.info("Cidades de interesse viraram %d buscas de notícias", len(cidades_busca))
         desde = (hoje - timedelta(days=540)).isoformat()
         existentes = banco.selecionar(
             "oportunidades",

@@ -343,16 +343,28 @@ def _sem_acento(t: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
 
 
+_CIDADE_UF = re.compile(r"^(?P<nome>.+?)\s*(?:[,/]|\s-\s|\()\s*(?P<uf>[A-Za-z]{2})\s*\)?$")
+
+
+def separar_cidade(texto: str) -> tuple[str, str]:
+    """Divide "Fortaleza, CE", "Fortaleza/CE", "Fortaleza - CE" ou "Fortaleza (CE)" em nome e UF. Sem UF, devolve só o nome."""
+    t = (texto or "").strip()
+    m = _CIDADE_UF.match(t)
+    if m:
+        return m.group("nome").strip(), m.group("uf").upper()
+    return t, ""
+
+
 def noticias_das_cidades(noticias: list[dict], cidades: list[str]) -> list[dict]:
-    """Notícias que citam alguma das cidades, sem diferenciar acento nem maiúscula. "Fortaleza, CE" também vale:
-    com a UF, só entram notícias que não digam ser de outro estado."""
+    """Notícias que citam alguma das cidades, sem diferenciar acento nem maiúscula. Com a UF ("Fortaleza, CE" ou
+    "Fortaleza/CE"), só entram notícias que não digam ser de outro estado."""
     achadas = []
     alvos = []
     for c in cidades:
-        nome, _, uf = (c or "").partition(",")
-        nome = _sem_acento(nome.strip())
+        nome, uf = separar_cidade(c)
+        nome = _sem_acento(nome)
         if nome:
-            alvos.append((re.compile(r"(?<![a-z0-9])" + re.escape(nome) + r"(?![a-z0-9])"), uf.strip().upper()))
+            alvos.append((re.compile(r"(?<![a-z0-9])" + re.escape(nome) + r"(?![a-z0-9])"), uf))
     for n in noticias:
         texto = _sem_acento(" ".join(str(n.get(k) or "") for k in ("titulo", "resumo", "municipio")))
         for padrao, uf in alvos:
@@ -360,6 +372,43 @@ def noticias_das_cidades(noticias: list[dict], cidades: list[str]) -> list[dict]
                 achadas.append(n)
                 break
     return sorted(achadas, key=lambda n: -int(n.get("nota") or 0))
+
+
+# Palavras do tema que acompanham o nome da cidade na busca: sozinha, "Fortaleza" traz esporte, polícia e fofoca.
+TEMA_BUSCA_CIDADE = {
+    "mobilidade": '(ônibus OR transporte OR trânsito OR mobilidade OR BRT OR metrô OR tarifa OR ciclovia)',
+    "meio_ambiente": '(clima OR resíduos OR saneamento OR drenagem OR enchente OR "qualidade do ar" OR arborização)',
+}
+MAX_CIDADES_BUSCA = 40
+
+
+def cidades_para_buscar(banco, gerencia: str = "mobilidade") -> list[str]:
+    """Nomes das cidades de interesse de quem recebe os e-mails desta gerência, sem repetir (a mesma cidade em
+    duas listas vira uma busca só; "Santa Maria/RS" e "Santa Maria, SC" também, e a UF filtra depois)."""
+    try:
+        linhas = banco.selecionar("membros", {"select": "email,cidades,gerencias,recebe_email", "ativo": "is.true"})
+    except httpx.HTTPStatusError:
+        return []
+    vistas: dict[str, str] = {}
+    for lin in linhas:
+        if not lin.get("email") or lin.get("recebe_email") is False:
+            continue
+        if gerencia not in (lin["gerencias"] if lin.get("gerencias") is not None else ["mobilidade"]):
+            continue
+        for c in lin.get("cidades") or []:
+            nome, _ = separar_cidade(c)
+            if nome:
+                vistas.setdefault(_sem_acento(nome), nome)
+    return sorted(vistas.values(), key=_sem_acento)[:MAX_CIDADES_BUSCA]
+
+
+def buscas_das_cidades(cidades: list[str], gerencia: str = "mobilidade") -> list[dict]:
+    """Uma busca do Google Notícias por cidade: o nome entre aspas somado às palavras do tema da gerência."""
+    tema = TEMA_BUSCA_CIDADE.get(gerencia, TEMA_BUSCA_CIDADE["mobilidade"])
+    return [
+        {"id": None, "consulta": f'"{c}" {tema}', "motor": "google_news", "idioma": "pt", "secao": "atualidade", "gerencia": gerencia}
+        for c in cidades
+    ]
 
 
 def pessoas_com_cidades(cfg, banco, gerencia: str = "mobilidade") -> list[dict]:
@@ -447,11 +496,9 @@ def enviar_email(cfg, para: list[str], assunto_txt: str, texto: str, corpo_html:
     msg["Subject"] = assunto_txt
     remetente = getattr(cfg, "smtp_remetente", "") or cfg.smtp_usuario
     msg["From"] = f"{rotulo(gerencia)} <{remetente}>"
-    # Os endereços vão em cópia oculta: ninguém vê a lista da equipe nem responde para todos.
-    # O campo "Para" fica sem endereço real: se levasse o do remetente, a conta que envia (a de quem configurou o
-    # robô) receberia uma cópia de todo e-mail, de todas as gerências e de todos os avisos de cidades.
-    msg["To"] = "undisclosed-recipients:;"
-    msg["Bcc"] = ", ".join(para)
+    # Os destinatários aparecem no campo "Para" para a equipe ver quem recebe. O endereço remetente não entra aí:
+    # senão a conta que envia receberia uma cópia de todo e-mail, de todas as gerências e dos avisos de cidades.
+    msg["To"] = ", ".join(para)
     msg.set_content(texto)
     msg.add_alternative(corpo_html, subtype="html")
     try:

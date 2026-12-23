@@ -161,7 +161,7 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
             <p className="ajuda">
               {semColunaCidades
                 ? "Um admin precisa rodar supabase/cidades.sql no Supabase para ligar esta opção."
-                : "Sempre que o robô achar uma notícia nova que cite uma dessas cidades, você recebe um e-mail com ela, mesmo que a nota seja baixa."}
+                : "Sempre que o robô achar uma notícia nova que cite uma dessas cidades, você recebe um e-mail com ela, mesmo que a nota seja baixa. O robô também passa a buscar notícias dessas cidades."}
             </p>
           </section>
 

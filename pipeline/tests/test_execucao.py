@@ -419,7 +419,8 @@ def test_email_diario_vai_para_membros_com_noticias(monkeypatch):
     assert r["status"] == "ok", banco.t["execucoes"][0]["log"]
     assert len(enviados) == 1
     msg = enviados[0]
-    assert msg["Bcc"] == "ana@fnp.org.br"
+    assert msg["To"] == "ana@fnp.org.br"
+    assert msg["Bcc"] is None
     assert "radar@fnp.org.br" not in str(msg["To"])
     assert "1 notícia para ler hoje" in msg["Subject"]
     corpo = msg.get_body(("html",)).get_content()
@@ -615,7 +616,7 @@ def test_rodada_do_meio_dia_nao_manda_email_e_a_da_manha_leva_as_noticias_dela(m
 
 
 def test_remetente_nao_recebe_copia_dos_emails(monkeypatch):
-    """O endereço que envia não entra nos destinatários: só quem está em Bcc recebe."""
+    """O endereço que envia não entra nos destinatários: só quem está no campo Para recebe, e todos veem quem são."""
     import smtplib
     from radar import resumo
 
@@ -646,3 +647,61 @@ def test_remetente_nao_recebe_copia_dos_emails(monkeypatch):
     cfg.smtp_remetente = "dono@fnp.org.br"
     assert resumo.enviar_email(cfg, ["ana@fnp.org.br", "caio@fnp.org.br"], "Assunto", "texto", "<p>oi</p>")
     assert sorted(destinos) == ["ana@fnp.org.br", "caio@fnp.org.br"]
+
+
+def test_destinatarios_aparecem_no_campo_para(monkeypatch):
+    """Quem recebe fica visível para os outros, sem cópia oculta."""
+    import smtplib
+    from radar import resumo
+
+    visto = {}
+    base = smtplib.SMTP
+
+    class SMTPFalso(base):
+        def __init__(self, *a, **k): ...
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self): ...
+        def login(self, *a): ...
+        def send_message(self, msg, from_addr=None, to_addrs=None):
+            visto["para"], visto["bcc"], visto["envelope"] = msg["To"], msg["Bcc"], to_addrs
+
+    monkeypatch.setattr(smtplib, "SMTP", SMTPFalso)
+    cfg = config()
+    cfg.smtp_usuario, cfg.smtp_senha, cfg.smtp_porta = "robo@fnp.org.br", "x", 587
+    assert resumo.enviar_email(cfg, ["ana@fnp.org.br", "caio@fnp.org.br"], "A", "t", "<p>t</p>")
+    assert visto == {"para": "ana@fnp.org.br, caio@fnp.org.br", "bcc": None, "envelope": ["ana@fnp.org.br", "caio@fnp.org.br"]}
+
+
+def test_cidade_aceita_virgula_barra_e_hifen():
+    from radar import resumo
+
+    assert resumo.separar_cidade("Fortaleza, CE") == ("Fortaleza", "CE")
+    assert resumo.separar_cidade("Araguaína/TO") == ("Araguaína", "TO")
+    assert resumo.separar_cidade("Santa Maria - rs") == ("Santa Maria", "RS")
+    assert resumo.separar_cidade("Pelotas (RS)") == ("Pelotas", "RS")
+    assert resumo.separar_cidade("Fortaleza") == ("Fortaleza", "")
+    noticias = [
+        {"titulo": "Pelotas muda o transporte", "uf": "RS", "nota": 3},
+        {"titulo": "Santa Maria, em SC, ganha ciclovia", "uf": "SC", "nota": 4},
+    ]
+    assert [n["titulo"] for n in resumo.noticias_das_cidades(noticias, ["Pelotas/RS", "Santa Maria/RS"])] == ["Pelotas muda o transporte"]
+
+
+def test_cidades_de_interesse_viram_buscas_da_gerencia():
+    from radar import resumo
+
+    banco = BancoFalso({"membros": [
+        {"email": "a@fnp.org.br", "ativo": True, "recebe_email": True, "gerencias": ["mobilidade"], "cidades": ["Fortaleza, CE", "Águas Lindas de Goiás/GO"]},
+        {"email": "b@fnp.org.br", "ativo": True, "recebe_email": True, "gerencias": ["mobilidade", "meio_ambiente"], "cidades": ["fortaleza", "Pelotas/RS"]},
+        {"email": "c@fnp.org.br", "ativo": True, "recebe_email": True, "gerencias": ["meio_ambiente"], "cidades": ["Recife"]},
+        {"email": "d@fnp.org.br", "ativo": True, "recebe_email": False, "gerencias": ["mobilidade"], "cidades": ["Sinop"]},
+        {"email": "e@fnp.org.br", "ativo": False, "recebe_email": True, "gerencias": ["mobilidade"], "cidades": ["Caruaru"]},
+    ]})
+    mob = resumo.cidades_para_buscar(banco, "mobilidade")
+    assert mob == ["Águas Lindas de Goiás", "Fortaleza", "Pelotas"]
+    ma = resumo.cidades_para_buscar(banco, "meio_ambiente")
+    assert ma == ["fortaleza", "Pelotas", "Recife"] or ma == ["Fortaleza", "Pelotas", "Recife"]
+    busca = resumo.buscas_das_cidades(["Fortaleza"], "meio_ambiente")[0]
+    assert busca["consulta"].startswith('"Fortaleza" (clima OR') and busca["motor"] == "google_news" and busca["secao"] == "atualidade"
+    assert "ônibus" in resumo.buscas_das_cidades(["Fortaleza"], "mobilidade")[0]["consulta"]
