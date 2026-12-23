@@ -448,7 +448,9 @@ def enviar_email(cfg, para: list[str], assunto_txt: str, texto: str, corpo_html:
     remetente = getattr(cfg, "smtp_remetente", "") or cfg.smtp_usuario
     msg["From"] = f"{rotulo(gerencia)} <{remetente}>"
     # Os endereços vão em cópia oculta: ninguém vê a lista da equipe nem responde para todos.
-    msg["To"] = remetente
+    # O campo "Para" fica sem endereço real: se levasse o do remetente, a conta que envia (a de quem configurou o
+    # robô) receberia uma cópia de todo e-mail, de todas as gerências e de todos os avisos de cidades.
+    msg["To"] = "undisclosed-recipients:;"
     msg["Bcc"] = ", ".join(para)
     msg.set_content(texto)
     msg.add_alternative(corpo_html, subtype="html")
@@ -461,7 +463,7 @@ def enviar_email(cfg, para: list[str], assunto_txt: str, texto: str, corpo_html:
             conexao.starttls()
         with conexao as s:
             s.login(cfg.smtp_usuario, cfg.smtp_senha)
-            s.send_message(msg)
+            s.send_message(msg, to_addrs=para)
         return True
     except Exception as e:  # noqa: BLE001
         log.error("Falha ao enviar e-mail: %s", e)

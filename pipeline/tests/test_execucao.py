@@ -370,7 +370,7 @@ def test_email_diario_vai_para_membros_com_noticias(monkeypatch):
         def __enter__(self): return self
         def __exit__(self, *a): return False
         def login(self, u, s): pass
-        def send_message(self, msg): enviados.append(msg)
+        def send_message(self, msg, to_addrs=None): enviados.append(msg)
 
     monkeypatch.setattr(resumo.smtplib, "SMTP_SSL", SMTPFalso)
     rss = """<?xml version="1.0"?><rss><channel>
@@ -420,6 +420,7 @@ def test_email_diario_vai_para_membros_com_noticias(monkeypatch):
     assert len(enviados) == 1
     msg = enviados[0]
     assert msg["Bcc"] == "ana@fnp.org.br"
+    assert "radar@fnp.org.br" not in str(msg["To"])
     assert "1 notícia para ler hoje" in msg["Subject"]
     corpo = msg.get_body(("html",)).get_content()
     assert "Contran muda regra de velocidade" in corpo and "Muda a sinalização das prefeituras" in corpo
@@ -571,7 +572,7 @@ def test_rodada_do_meio_dia_nao_manda_email_e_a_da_manha_leva_as_noticias_dela(m
         def __enter__(self): return self
         def __exit__(self, *a): return False
         def login(self, u, s): pass
-        def send_message(self, msg): enviados.append(msg)
+        def send_message(self, msg, to_addrs=None): enviados.append(msg)
 
     monkeypatch.setattr(resumo.smtplib, "SMTP_SSL", SMTPFalso)
     feeds = {"atual": """<?xml version="1.0"?><rss><channel>
@@ -611,3 +612,37 @@ def test_rodada_do_meio_dia_nao_manda_email_e_a_da_manha_leva_as_noticias_dela(m
     assert r2["estatisticas"].get("email_enviado") == 1
     assert len(enviados) == 1
     assert "Contran muda regra" in enviados[0].get_body(("html",)).get_content()
+
+
+def test_remetente_nao_recebe_copia_dos_emails(monkeypatch):
+    """O endereço que envia não entra nos destinatários: só quem está em Bcc recebe."""
+    import smtplib
+    from radar import resumo
+
+    destinos = []
+    real = smtplib.SMTP.send_message
+    base = smtplib.SMTP
+
+    class SMTPFalso:
+        def __init__(self, *a, **k): ...
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self): ...
+        def login(self, *a): ...
+        def send_message(self, msg, from_addr=None, to_addrs=None):
+            captura = []
+            class Fake(base):
+                def __init__(self):
+                    self.local_hostname, self.esmtp_features = "x", {}
+                def has_extn(self, *a): return False
+                def ehlo_or_helo_if_needed(self): ...
+                def sendmail(self, de, para, texto, *a, **k): captura.append(para)
+            real(Fake(), msg, from_addr, to_addrs)
+            destinos.extend(captura[0])
+
+    monkeypatch.setattr(smtplib, "SMTP", SMTPFalso)
+    cfg = config()
+    cfg.smtp_usuario, cfg.smtp_senha, cfg.smtp_porta = "robo@fnp.org.br", "x", 587
+    cfg.smtp_remetente = "dono@fnp.org.br"
+    assert resumo.enviar_email(cfg, ["ana@fnp.org.br", "caio@fnp.org.br"], "Assunto", "texto", "<p>oi</p>")
+    assert sorted(destinos) == ["ana@fnp.org.br", "caio@fnp.org.br"]
