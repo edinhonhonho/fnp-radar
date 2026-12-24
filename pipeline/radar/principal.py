@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import httpx
 
-from . import atualidade, coleta, gerencias, resumo
+from . import atualidade, coleta, gerencias, push, resumo
 from .config import Config
 from .db import Banco, inserir_tolerante
 from .dedup import Indice
@@ -344,6 +344,13 @@ def rodar(cfg: Config, banco: Banco, cliente: httpx.Client, hoje: date | None = 
         if not cfg.seco and not meio_dia:
             limite = (hoje - timedelta(days=30)).isoformat()
             banco.atualizar("oportunidades", {"status": "eq.novo", "prazo": f"lt.{limite}"}, {"status": "arquivado"})
+
+        # ------------------------------------------------------------------ notificações no celular
+        try:
+            minimo = int(perfil.get("nota_minima_resumo") or 4)
+            push.enviar(cfg, banco, ex, gerencia, noticias_novas, [o for o in novas if o["nota"] >= minimo])
+        except Exception as e:  # noqa: BLE001
+            ex.info("Push: não foi possível enviar (%s)", str(e)[:150])
 
         # ------------------------------------------------------------------ resumo
         if meio_dia:

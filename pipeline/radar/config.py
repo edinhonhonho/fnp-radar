@@ -54,6 +54,8 @@ class Config:
         default_factory=lambda: [e.strip() for e in os.environ.get("RESUMO_PARA", "").split(",") if e.strip()]
     )
     painel_url: str = field(default_factory=lambda: os.environ.get("PAINEL_URL", ""))
+    # Contato que os serviços de push recebem junto com cada aviso (exigência do protocolo).
+    vapid_assunto: str = field(default_factory=lambda: os.environ.get("VAPID_ASSUNTO", "mailto:edson.guimaraes@fnp.org.br"))
 
     seco: bool = field(default_factory=lambda: os.environ.get("DRY_RUN", "").lower() in ("1", "true", "sim"))
 

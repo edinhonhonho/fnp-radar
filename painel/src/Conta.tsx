@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { Aparelho } from "./Aparelho";
 import { inicial, gerenciasDe } from "./Equipe";
 import { GERENCIAS, NOME_GERENCIA, type Gerencia, type Membro } from "./tipos";
 
@@ -62,9 +63,16 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
     }
   }
 
+  const abertoEm = useRef(0);
   function abrir() {
     window.clearTimeout(fechar.current);
+    if (!raiz.current?.querySelector(".conta-painel")) abertoEm.current = Date.now();
     setAberto(true);
+  }
+  // No toque, o mesmo gesto dispara "passar o mouse", foco e clique: o clique logo depois de abrir não pode fechar o menu.
+  function alternar() {
+    if (Date.now() - abertoEm.current < 600) return;
+    setAberto((a) => !a);
   }
   function fecharLogo() {
     window.clearTimeout(fechar.current);
@@ -86,13 +94,13 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
   }, [aberto]);
 
   return (
-    <div className="conta" ref={raiz} onMouseEnter={abrir} onMouseLeave={fecharLogo}>
+    <div className="conta" ref={raiz} onPointerEnter={(e) => e.pointerType === "mouse" && abrir()} onPointerLeave={(e) => e.pointerType === "mouse" && fecharLogo()}>
       <button
         className="conta-gatilho"
         aria-haspopup="dialog"
         aria-expanded={aberto}
         aria-label={`Conta de ${eu}`}
-        onClick={() => setAberto((a) => !a)}
+        onClick={alternar}
         onFocus={abrir}
       >
         {foto ? <img src={foto} alt="" referrerPolicy="no-referrer" /> : <span className="avatar pequeno">{inicial({ nome, email: eu })}</span>}
@@ -164,6 +172,8 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
                 : "Sempre que o robô achar uma notícia nova que cite uma dessas cidades, você recebe um e-mail com ela, mesmo que a nota seja baixa. O robô também passa a buscar notícias dessas cidades."}
             </p>
           </section>
+
+          <Aparelho aoErro={aoErro} />
 
           <footer className="conta-rodape">
             <button className="botao-sair" onClick={aoSair}>

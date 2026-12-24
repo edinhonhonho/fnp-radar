@@ -4,6 +4,9 @@ import "@fontsource-variable/nunito";
 import "@fontsource-variable/geist-mono";
 import "./estilo.css";
 import App from "./App";
+import { registrarServiceWorker } from "./pwa";
+
+registrarServiceWorker();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

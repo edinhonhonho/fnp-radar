@@ -236,11 +236,14 @@ export function Inicio(props: {
 }
 
 
+// O robô roda às 7h17 (com e-mail) e ao meio-dia (só notícias).
 function proximaExecucao(): string {
   const agora = new Date();
-  const alvo = new Date();
-  alvo.setHours(7, 17, 0, 0);
-  if (alvo <= agora) alvo.setDate(alvo.getDate() + 1);
+  const horarios: Array<[number, number]> = [[7, 17], [12, 0]];
+  const candidatos = horarios.map(([h, m]) => { const d = new Date(); d.setHours(h, m, 0, 0); return d; });
+  const amanha = new Date(candidatos[0]);
+  amanha.setDate(amanha.getDate() + 1);
+  const alvo = [...candidatos, amanha].find((d) => d > agora) as Date;
   const horas = Math.round((alvo.getTime() - agora.getTime()) / 3600000);
   return horas <= 1 ? "em menos de 1 hora" : `em ${horas} horas`;
 }

@@ -149,3 +149,15 @@ O radar atende a Gerência de Mobilidade Urbana e a Gerência de Meio Ambiente. 
 Rode `supabase/cidades.sql` no Supabase. Depois, cada pessoa escolhe suas cidades no menu da foto. Sempre que o robô
 achar uma notícia nova que cite uma delas (em qualquer gerência, mesmo com nota baixa), a pessoa recebe um e-mail só com
 essas notícias. "Fortaleza, CE" vale como cidade com UF; só "Fortaleza" vale para qualquer estado.
+
+## Aplicativo no celular e notificações
+
+O painel é um PWA: no Android o Chrome oferece "Instalar o Radar" no menu da foto (ou em "Adicionar à tela inicial"); no iPhone, Compartilhar e "Adicionar à Tela de Início". Instalado, abre em tela cheia, com as abas na barra de baixo, e mostra a última tela vista mesmo sem rede.
+
+Notificações (push), uma vez só:
+
+1. Rode `supabase/push.sql` no SQL Editor do Supabase.
+2. Em GitHub > Actions, rode o workflow "Preparar notificações no celular". Ele cria o par de chaves do envio e guarda na tabela `push_chaves` (a privada só o robô enxerga).
+3. Cada pessoa liga "Notificações no celular" no menu da foto, no aparelho em que quer receber. No iPhone isso só funciona com o Radar instalado (iOS 16.4 ou mais novo).
+
+Depois de cada rodada (7h17 e meio-dia) o robô avisa, só quem está na gerência: notícias das cidades da pessoa, notícias nota 5 e editais ou prêmios novos. Aparelho que desinstala ou cancela é removido sozinho.

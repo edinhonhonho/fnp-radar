@@ -85,6 +85,8 @@ export function Atualidade({ cidadeInicial = "", aoUsarCidade, noticias, setNoti
   const [f, setF] = useState<Filtros>(() => (cidadeInicial ? { ...PADRAO, cidade: cidadeInicial, dias: 30 } : PADRAO));
   useEffect(() => { if (cidadeInicial) aoUsarCidade?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const mudar = (v: Partial<Filtros>) => setF((x) => ({ ...x, ...v }));
+  // No celular o mapa e os filtros ficam recolhidos para a lista de notícias vir primeiro.
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
   // Período inicial: 1 dia; se não houver nada, 2 dias, e assim por diante, até achar notícias.
   const periodoAuto = useRef(!cidadeInicial);
@@ -210,12 +212,15 @@ export function Atualidade({ cidadeInicial = "", aoUsarCidade, noticias, setNoti
         <h1>Notícias</h1>
         <p className="lede">
           O que saiu sobre mobilidade urbana e segurança viária na imprensa, nos sites de governo e no Congresso, separado por esfera de
-          governo. Atualiza todo dia às 7h17.
+          governo. Atualiza todo dia às 7h17 e ao meio-dia.
         </p>
       </header>
 
       <div className="atualidade-corpo">
-        <aside className="atualidade-onde" aria-label="Filtrar por lugar">
+        <button className="botao-filtros-movel" aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos((v) => !v)}>
+          {filtrosAbertos ? "Esconder filtros" : "Filtrar por estado, esfera e fonte"}
+        </button>
+        <aside className={`atualidade-onde ${filtrosAbertos ? "aberto" : ""}`} aria-label="Filtrar por lugar">
           <div className="onde-cabeca">
             <h2>Onde</h2>
             {f.uf ? (

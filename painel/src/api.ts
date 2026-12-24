@@ -127,6 +127,20 @@ export const api = {
     if (!sb) return demo.atualizarMembro(eu, { gerencias });
     ok(await sb.rpc("definir_minhas_gerencias", { gerencias_novas: gerencias }));
   },
+  /** Chave pública do envio de notificações (o robô cria o par na primeira rodada depois de supabase/push.sql). */
+  async chavePublicaPush(): Promise<string | null> {
+    if (!sb) return null;
+    const r = await sb.rpc("chave_publica_push");
+    return r.error ? null : ((r.data as string | null) ?? null);
+  },
+  async registrarPush(endpoint: string, p256dh: string, auth: string, aparelho: string): Promise<void> {
+    if (!sb) return;
+    ok(await sb.rpc("registrar_push", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth, p_aparelho: aparelho }));
+  },
+  async removerPush(endpoint: string): Promise<void> {
+    if (!sb) return;
+    ok(await sb.rpc("remover_push", { p_endpoint: endpoint }));
+  },
   async definirMinhasCidades(eu: string, cidades: string[]): Promise<void> {
     if (!sb) return demo.atualizarMembro(eu, { cidades });
     ok(await sb.rpc("definir_minhas_cidades", { cidades_novas: cidades }));
