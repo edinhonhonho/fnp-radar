@@ -109,6 +109,7 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
   const mudar = (v: Partial<Filtros>) => setF((x) => ({ ...x, ...v }));
   // No celular o mapa e os filtros ficam recolhidos para a lista de notícias vir primeiro.
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const [infoAberta, setInfoAberta] = useState(false);
 
   // Período inicial: 1 dia; se não houver nada, 2 dias, e assim por diante, até achar notícias.
   const periodoAuto = useRef(!cidadeInicial && visao === "todas");
@@ -237,23 +238,16 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
   return (
     <div className="atualidade">
       <header className="pagina-cabeca">
-        <h1>{TITULO_VISAO[visao].titulo}</h1>
-        <p className="lede">{TITULO_VISAO[visao].lede}</p>
-        {visao === "cidades" && minhasCidades.length > 0 && (
-          <p className="cidades-chips" aria-label="Suas cidades">
-            {minhasCidades.map((c) => (
-              <button key={c} type="button" aria-pressed={f.cidade === c} onClick={() => mudar({ cidade: f.cidade === c ? "" : c })}>
-                {separarCidade(c).nome}
-              </button>
-            ))}
-          </p>
-        )}
+        <div className="titulo-linha">
+          <h1>{TITULO_VISAO[visao].titulo}</h1>
+          <button type="button" className="info-movel" aria-label="Sobre esta página" aria-expanded={infoAberta} onClick={() => setInfoAberta((v) => !v)}>
+            <svg viewBox="0 0 20 20" aria-hidden><circle cx="10" cy="10" r="8" /><path d="M10 9v5M10 6.2v.1" /></svg>
+          </button>
+        </div>
+        <p className={`lede ${infoAberta ? "aberto" : ""}`}>{TITULO_VISAO[visao].lede}</p>
       </header>
 
-      <div className="atualidade-corpo">
-        <button className="botao-filtros-movel" aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos((v) => !v)}>
-          {filtrosAbertos ? "Esconder filtros" : "Filtrar por estado, esfera e fonte"}
-        </button>
+      <div className={`atualidade-corpo ${filtrosAbertos ? "filtros-abertos" : ""}`}>
         <aside className={`atualidade-onde ${filtrosAbertos ? "aberto" : ""}`} aria-label="Filtrar por lugar">
           <div className="onde-cabeca">
             <h2>Onde</h2>
@@ -297,6 +291,17 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
             </label>
           )}
           <div className="filtros-lateral">
+          {visao === "cidades" && minhasCidades.length > 1 && (
+            <label className="onde-cidade filtro-minhas">
+              <span>Cidade</span>
+              <select aria-label="Cidade" value={f.cidade} onChange={(e) => mudar({ cidade: e.target.value })}>
+                <option value="">Todas as minhas cidades</option>
+                {minhasCidades.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+          )}
           {comAssunto && (
             <div className="grupo-filtro" role="group" aria-label="Assunto">
               <span className="grupo-rotulo">Assunto</span>
@@ -334,7 +339,16 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
         <section className="noticias" aria-label="Notícias">
           <div className="atualidade-barra" aria-label="Filtros">
             <div className="barra-linha">
-              <input type="search" placeholder="Buscar nas notícias" value={f.texto} onChange={(e) => mudar({ texto: e.target.value })} />
+              <input type="search" placeholder="Buscar" value={f.texto} onChange={(e) => mudar({ texto: e.target.value })} />
+              <select className="dias-movel" aria-label="Período" value={f.dias} onChange={(e) => escolher({ dias: Number(e.target.value) })}>
+                {[...new Set([1, 7, 14, 30, f.dias])].sort((x, y) => x - y).map((d) => (
+                  <option key={d} value={d}>{d === 1 ? "24 horas" : `${d} dias`}</option>
+                ))}
+              </select>
+              <button type="button" className="botao-filtros-movel" aria-expanded={filtrosAbertos} aria-label={filtrosAbertos ? "Esconder filtros" : "Mostrar filtros"} onClick={() => setFiltrosAbertos((v) => !v)}>
+                <svg viewBox="0 0 20 20" aria-hidden><path d="M3 5.5h14M6 10h8M8.5 14.5h3" /></svg>
+                {temFiltro && <i aria-hidden />}
+              </button>
               <select aria-label="Tema" value={f.tema} onChange={(e) => mudar({ tema: e.target.value })}>
                 <option value="">Todos os temas</option>
                 {Object.entries(ROTULO_TEMA).filter(([k]) => k !== "outro").map(([k, v]) => (
