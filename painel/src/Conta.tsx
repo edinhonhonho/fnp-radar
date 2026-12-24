@@ -13,11 +13,11 @@ interface Props {
   aoMudar: () => void;
   aoErro: (msg: string) => void;
   aoSair: () => void;
-  irPara?: (tela: "inicio" | "sinais") => void;
+  trocarGerencia?: (g: Gerencia) => void;
 }
 
 // Menu da conta: abre ao passar o mouse, ao focar ou ao clicar na foto. Traz o e-mail diário, as gerências da pessoa e o botão de sair.
-export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro, aoSair, irPara }: Props) {
+export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro, aoSair, trocarGerencia }: Props) {
   const [aberto, setAberto] = useState(false);
   const fechar = useRef<number | undefined>(undefined);
   const raiz = useRef<HTMLDivElement>(null);
@@ -153,11 +153,17 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
             </button>
           </header>
 
-          {irPara && (
-            <nav className="conta-atalhos" aria-label="Outras telas">
-              <button type="button" onClick={() => { setAberto(false); irPara("inicio"); }}>Início</button>
-              <button type="button" onClick={() => { setAberto(false); irPara("sinais"); }}>Sinais</button>
-            </nav>
+          {trocarGerencia && (
+            <section className="conta-gerencia" aria-label="Gerência">
+              <h3>Gerência</h3>
+              <div role="radiogroup" aria-label="Gerência">
+                {GERENCIAS.map((g) => (
+                  <button key={g} type="button" role="radio" aria-checked={g === gerenciaAtiva} className={`g-${g}`} onClick={() => trocarGerencia(g)}>
+                    {NOME_GERENCIA[g]}
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
 
           <section className="conta-email">

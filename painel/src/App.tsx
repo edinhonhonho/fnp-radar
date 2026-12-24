@@ -32,15 +32,17 @@ function Venn({ parte }: { parte: Parte }) {
   if (parte === "destaques") {
     return (
       <svg className="venn venn-destaques" viewBox="0 0 30 18" aria-hidden>
-        <path d="M15 1.5l2.3 4.9 5.2.7-3.8 3.6.9 5.3L15 13.5l-4.6 2.5.9-5.3L7.5 7.1l5.2-.7z" className="cheio" />
+        <circle cx="15" cy="9" r="7.5" className="aro" />
+        <path d="M15.00 4.40 L16.23 7.60 L19.66 7.79 L17.00 9.95 L17.88 13.26 L15.00 11.40 L12.12 13.26 L13.00 9.95 L10.34 7.79 L13.77 7.60Z" className="cheio" />
       </svg>
     );
   }
   if (parte === "cidades") {
     return (
       <svg className="venn venn-cidades" viewBox="0 0 30 18" aria-hidden>
-        <path d="M15 1.5a5.2 5.2 0 0 0-5.2 5.2c0 3.6 5.2 9.8 5.2 9.8s5.2-6.2 5.2-9.8A5.2 5.2 0 0 0 15 1.5Z" className="cheio" />
-        <circle cx="15" cy="6.7" r="1.9" className="furo" />
+        <circle cx="15" cy="9" r="7.5" className="aro" />
+        <path d="M15 4a3.1 3.1 0 0 0-3.1 3.1c0 2.3 3.1 5.4 3.1 5.4s3.1-3.1 3.1-5.4A3.1 3.1 0 0 0 15 4Z" className="cheio" />
+        <circle cx="15" cy="7.1" r="1.1" className="furo" />
       </svg>
     );
   }
@@ -255,6 +257,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
             <img src="/marca/radar-icone.svg" alt="" />
             <span>Radar</span>
           </a>
+          <span className="marca-gerencia">{CURTO_GERENCIA[gerenciaAtiva]}</span>
         </div>
         <nav aria-label="Seções" className="abas-topo">
           {SECOES.map((t) => {
@@ -311,7 +314,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
           <Conta
             eu={eu} gerenciaAtiva={gerenciaAtiva} nome={nome} foto={foto} membros={membros}
             aoMudar={carregarMembros} aoErro={erro}
-            irPara={irPara}
+            trocarGerencia={trocarGerencia}
             aoSair={() => (sb ? sb.auth.signOut() : aviso("No modo demonstração não há sessão para encerrar."))}
           />
         </div>
