@@ -152,6 +152,7 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
             </button>
           </header>
 
+          <div className="conta-corpo">
           <section className="conta-email">
             {semColunaGerencias ? (
               <label className="interruptor">
@@ -211,6 +212,8 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
           </section>
 
           <Aparelho aoErro={aoErro} />
+
+          </div>
 
           <footer className="conta-rodape">
             <button className="botao-sair" onClick={aoSair}>

@@ -78,6 +78,8 @@ interface Filtros {
   uf: string;
   municipio: string;
   cidade: string;
+  /** Na aba Suas cidades: as cidades marcadas no seletor. Vazio quer dizer todas as da pessoa. */
+  cidadesSel: string[];
   tema: string;
   assunto: "" | "seguranca" | "mobilidade";
   dias: number;
@@ -85,7 +87,7 @@ interface Filtros {
   ordem: "prioridade" | "recentes";
 }
 
-const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", cidade: "", tema: "", assunto: "", dias: 1, destaques: false, ordem: "prioridade" };
+const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", cidade: "", cidadesSel: [], tema: "", assunto: "", dias: 1, destaques: false, ordem: "prioridade" };
 
 const TITULO_VISAO: Record<VisaoNoticias, { titulo: string; lede: string }> = {
   todas: {
@@ -123,8 +125,8 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
 
   // Primeiro o período e a busca; as contagens dos filtros saem daqui, para mostrar quanto cada opção traria.
   const idsDasCidades = useMemo(
-    () => (visao === "cidades" && noticias ? new Set(noticiasDasCidades(noticias, minhasCidades).map((n) => n.id)) : null),
-    [visao, noticias, minhasCidades],
+    () => (visao === "cidades" && noticias ? new Set(noticiasDasCidades(noticias, f.cidadesSel.length ? f.cidadesSel : minhasCidades).map((n) => n.id)) : null),
+    [visao, noticias, minhasCidades, f.cidadesSel],
   );
   const baseTodas = useMemo(() => {
     if (!noticias) return [];
@@ -321,7 +323,7 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
           {visao === "cidades" && minhasCidades.length > 0 && (
             <div className="cidade-minhas">
               <span>Cidade</span>
-              <select className="cidade-nativo" value={f.cidade} onChange={(e) => mudar({ cidade: e.target.value })}>
+              <select className="cidade-nativo" value={f.cidadesSel.length === 1 ? f.cidadesSel[0] : ""} onChange={(e) => mudar({ cidadesSel: e.target.value ? [e.target.value] : [] })}>
                 <option value="">Todas as minhas cidades ({minhasCidades.length})</option>
                 {minhasCidades.map((c) => (
                   <option key={c} value={c}>{c}</option>
@@ -330,9 +332,10 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
               <SeletorMovel
                 className="cidade-movel"
                 titulo="Suas cidades"
-                valor={f.cidade}
-                opcoes={[{ valor: "", rotulo: `Todas as minhas cidades (${minhasCidades.length})` }, ...minhasCidades.map((c) => ({ valor: c, rotulo: c }))]}
-                aoEscolher={(v) => mudar({ cidade: v })}
+                valor=""
+                opcoes={minhasCidades.map((c) => ({ valor: c, rotulo: c }))}
+                multiplo={{ valores: f.cidadesSel, aoMudar: (v) => mudar({ cidadesSel: v }), rotuloTodas: `Todas as minhas cidades (${minhasCidades.length})` }}
+                aoEscolher={() => {}}
               />
             </div>
           )}
@@ -352,15 +355,16 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
                   <strong>Filtros</strong>
                   {temFiltro && <button type="button" className="botao-texto" onClick={() => setF({ ...PADRAO, dias: f.dias, ordem: f.ordem })}>Limpar</button>}
                 </div>
-                <label>
+                <div className="campo-seletor">
                   <span>Tema</span>
-                  <select value={f.tema} onChange={(e) => mudar({ tema: e.target.value })}>
-                    <option value="">Todos os temas</option>
-                    {Object.entries(ROTULO_TEMA).filter(([k]) => k !== "outro").map(([k, v]) => (
-                      <option key={k} value={k}>{v}</option>
-                    ))}
-                  </select>
-                </label>
+                  <SeletorMovel
+                    className="tema-movel"
+                    titulo="Tema"
+                    valor={f.tema}
+                    opcoes={[{ valor: "", rotulo: "Todos os temas" }, ...Object.entries(ROTULO_TEMA).filter(([k]) => k !== "outro").map(([k, v]) => ({ valor: k, rotulo: v }))]}
+                    aoEscolher={(v) => mudar({ tema: v })}
+                  />
+                </div>
                 <div className="grupo-filtro" role="radiogroup" aria-label="Ordem">
                   <span className="grupo-rotulo">Ordenar por</span>
                   <button className="opcao" role="radio" aria-checked={f.ordem === "prioridade"} onClick={() => mudar({ ordem: "prioridade" })}>Prioridade</button>
