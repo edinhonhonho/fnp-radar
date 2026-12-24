@@ -103,7 +103,7 @@ const TITULO_VISAO: Record<VisaoNoticias, { titulo: string; lede: string }> = {
 
 export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial = "", aoUsarCidade, noticias, setNoticias, podeEditar, aoErro }: Props) {
   const [f, setF] = useState<Filtros>(() =>
-    cidadeInicial ? { ...PADRAO, cidade: cidadeInicial, dias: 30 } : visao === "destaques" ? { ...PADRAO, dias: 7 } : visao === "cidades" ? { ...PADRAO, dias: 14 } : PADRAO,
+    cidadeInicial ? { ...PADRAO, cidade: cidadeInicial, dias: 30 } : PADRAO,
   );
   useEffect(() => { if (cidadeInicial) aoUsarCidade?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const mudar = (v: Partial<Filtros>) => setF((x) => ({ ...x, ...v }));
@@ -111,17 +111,8 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [infoAberta, setInfoAberta] = useState(false);
 
-  // Período inicial: 1 dia; se não houver nada, 2 dias, e assim por diante, até achar notícias.
-  const periodoAuto = useRef(!cidadeInicial && visao === "todas");
-  useEffect(() => {
-    if (!noticias || !periodoAuto.current) return;
-    periodoAuto.current = false;
-    if (noticias.length === 0) return;
-    const agora = Date.now();
-    const maisRecente = Math.min(...noticias.map((n) => agora - quando(n).getTime()));
-    const dias = Math.max(1, Math.ceil(maisRecente / 86400000));
-    if (dias > 1) setF((x) => ({ ...x, dias }));
-  }, [noticias]);
+  // O período padrão é sempre as últimas 24 horas; quem quer mais amplia no seletor.
+  const periodoAuto = useRef(false);
   const escolher = (v: Partial<Filtros>) => {
     periodoAuto.current = false;
     mudar(v);
@@ -291,17 +282,6 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
             </label>
           )}
           <div className="filtros-lateral">
-          {visao === "cidades" && minhasCidades.length > 1 && (
-            <label className="onde-cidade filtro-minhas">
-              <span>Cidade</span>
-              <select aria-label="Cidade" value={f.cidade} onChange={(e) => mudar({ cidade: e.target.value })}>
-                <option value="">Todas as minhas cidades</option>
-                {minhasCidades.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-          )}
           {comAssunto && (
             <div className="grupo-filtro" role="group" aria-label="Assunto">
               <span className="grupo-rotulo">Assunto</span>
@@ -337,6 +317,17 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
 
 
         <section className="noticias" aria-label="Notícias">
+          {visao === "cidades" && minhasCidades.length > 0 && (
+            <label className="cidade-minhas">
+              <span>Cidade</span>
+              <select value={f.cidade} onChange={(e) => mudar({ cidade: e.target.value })}>
+                <option value="">Todas as minhas cidades ({minhasCidades.length})</option>
+                {minhasCidades.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="atualidade-barra" aria-label="Filtros">
             <div className="barra-linha">
               <input type="search" placeholder="Buscar" value={f.texto} onChange={(e) => mudar({ texto: e.target.value })} />
@@ -345,6 +336,32 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
                   <option key={d} value={d}>{d === 1 ? "24 horas" : `${d} dias`}</option>
                 ))}
               </select>
+              <div className="filtros-extra">
+                <div className="filtros-extra-cab">
+                  <strong>Filtros</strong>
+                  {temFiltro && <button type="button" className="botao-texto" onClick={() => setF({ ...PADRAO, dias: f.dias, ordem: f.ordem })}>Limpar</button>}
+                </div>
+                <label>
+                  <span>Tema</span>
+                  <select value={f.tema} onChange={(e) => mudar({ tema: e.target.value })}>
+                    <option value="">Todos os temas</option>
+                    {Object.entries(ROTULO_TEMA).filter(([k]) => k !== "outro").map(([k, v]) => (
+                      <option key={k} value={k}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="grupo-filtro" role="radiogroup" aria-label="Ordem">
+                  <span className="grupo-rotulo">Ordenar por</span>
+                  <button className="opcao" role="radio" aria-checked={f.ordem === "prioridade"} onClick={() => mudar({ ordem: "prioridade" })}>Prioridade</button>
+                  <button className="opcao" role="radio" aria-checked={f.ordem === "recentes"} onClick={() => mudar({ ordem: "recentes" })}>Mais recentes</button>
+                </div>
+                {visao === "todas" && (
+                  <div className="grupo-filtro">
+                    <span className="grupo-rotulo">Mostrar</span>
+                    <button className="opcao" aria-pressed={f.destaques} onClick={() => mudar({ destaques: !f.destaques })}>Só destaques da equipe</button>
+                  </div>
+                )}
+              </div>
               <button type="button" className="botao-filtros-movel" aria-expanded={filtrosAbertos} aria-label={filtrosAbertos ? "Esconder filtros" : "Mostrar filtros"} onClick={() => setFiltrosAbertos((v) => !v)}>
                 <svg viewBox="0 0 20 20" aria-hidden><path d="M3 5.5h14M6 10h8M8.5 14.5h3" /></svg>
                 {temFiltro && <i aria-hidden />}
