@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Nota } from "./Nota";
 import { api, gerenciaDaVez } from "./api";
 import { MarcaRecorte } from "./MarcaRecorte";
+import { SeletorMovel } from "./SeletorMovel";
 import { semAcento } from "./formato";
 import { noticiasDasCidades, separarCidade } from "./cidades";
 import { NOME_UF, ROTULO_CATEGORIA, ROTULO_ESCOPO, ROTULO_TEMA, type Categoria, type Escopo, type Noticia } from "./tipos";
@@ -318,24 +319,34 @@ export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial 
 
         <section className="noticias" aria-label="Notícias">
           {visao === "cidades" && minhasCidades.length > 0 && (
-            <label className="cidade-minhas">
+            <div className="cidade-minhas">
               <span>Cidade</span>
-              <select value={f.cidade} onChange={(e) => mudar({ cidade: e.target.value })}>
+              <select className="cidade-nativo" value={f.cidade} onChange={(e) => mudar({ cidade: e.target.value })}>
                 <option value="">Todas as minhas cidades ({minhasCidades.length})</option>
                 {minhasCidades.map((c) => (
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
-            </label>
+              <SeletorMovel
+                className="cidade-movel"
+                titulo="Suas cidades"
+                valor={f.cidade}
+                opcoes={[{ valor: "", rotulo: `Todas as minhas cidades (${minhasCidades.length})` }, ...minhasCidades.map((c) => ({ valor: c, rotulo: c }))]}
+                aoEscolher={(v) => mudar({ cidade: v })}
+              />
+            </div>
           )}
           <div className="atualidade-barra" aria-label="Filtros">
             <div className="barra-linha">
               <input type="search" placeholder="Buscar" value={f.texto} onChange={(e) => mudar({ texto: e.target.value })} />
-              <select className="dias-movel" aria-label="Período" value={f.dias} onChange={(e) => escolher({ dias: Number(e.target.value) })}>
-                {[...new Set([1, 7, 14, 30, f.dias])].sort((x, y) => x - y).map((d) => (
-                  <option key={d} value={d}>{d === 1 ? "24 horas" : `${d} dias`}</option>
-                ))}
-              </select>
+              <SeletorMovel
+                className="dias-movel"
+                titulo="Período das notícias"
+                valor={String(f.dias)}
+                opcoes={[...new Set([1, 7, 14, 30, f.dias])].sort((x, y) => x - y).map((d) => ({ valor: String(d), rotulo: d === 1 ? "Últimas 24 horas" : `Últimos ${d} dias` }))}
+                resumo={f.dias === 1 ? "24 horas" : `${f.dias} dias`}
+                aoEscolher={(v) => escolher({ dias: Number(v) })}
+              />
               <div className="filtros-extra">
                 <div className="filtros-extra-cab">
                   <strong>Filtros</strong>
