@@ -8,21 +8,42 @@ import { Conta } from "./Conta";
 import { Login } from "./Login";
 import { Sinais } from "./Sinais";
 import { Atualidade } from "./Atualidade";
+import { ConviteApp } from "./ConviteApp";
 import { Inicio } from "./Inicio";
 import { FILTROS_PADRAO, Triagem, type FiltrosTriagem } from "./Triagem";
 import { CURTO_GERENCIA, daGerencia, GERENCIAS, NOME_GERENCIA, type Execucao, type Gerencia, type Membro, type Noticia, type Oportunidade } from "./tipos";
 
-type Tela = "inicio" | "triagem" | "sinais" | "atualidade" | "config";
+type Tela = "inicio" | "triagem" | "sinais" | "atualidade" | "destaques" | "cidades" | "config";
+type Parte = "inicio" | "esq" | "meio" | "dir" | "destaques" | "cidades";
+const ehCelular = () => window.matchMedia("(max-width: 860px)").matches;
 // Menu de cima: Oportunidades e Notícias são os dois círculos; Sinais é a interseção
 // (notícia sobre quem vai pôr dinheiro em mobilidade, ainda sem inscrição).
-const SECOES: Array<{ id: Tela; rotulo: string; telas: Tela[]; parte: "inicio" | "esq" | "meio" | "dir"; dica: string }> = [
+const SECOES: Array<{ id: Tela; rotulo: string; telas: Tela[]; parte: Parte; dica: string }> = [
   { id: "inicio", rotulo: "Início", telas: ["inicio"], parte: "inicio", dica: "Um pouco de tudo: notícias, prazos e sinais" },
   { id: "triagem", rotulo: "Oportunidades", telas: ["triagem"], parte: "esq", dica: "Editais e prêmios com inscrição" },
   { id: "sinais", rotulo: "Sinais", telas: ["sinais"], parte: "meio", dica: "Entre as duas: notícias de financiadores que ainda não abriram inscrição" },
   { id: "atualidade", rotulo: "Notícias", telas: ["atualidade"], parte: "dir", dica: "Imprensa, governo, leis e normas" },
+  // Só no celular: a barra de baixo é feita para ler notícias, então elas ganham três abas.
+  { id: "destaques", rotulo: "Destaques", telas: ["destaques"], parte: "destaques", dica: "Destaques da equipe e notícias nota 5" },
+  { id: "cidades", rotulo: "Suas cidades", telas: ["cidades"], parte: "cidades", dica: "Notícias das cidades que você acompanha" },
 ];
 
-function Venn({ parte }: { parte: "inicio" | "esq" | "meio" | "dir" }) {
+function Venn({ parte }: { parte: Parte }) {
+  if (parte === "destaques") {
+    return (
+      <svg className="venn venn-destaques" viewBox="0 0 30 18" aria-hidden>
+        <path d="M15 1.5l2.3 4.9 5.2.7-3.8 3.6.9 5.3L15 13.5l-4.6 2.5.9-5.3L7.5 7.1l5.2-.7z" className="cheio" />
+      </svg>
+    );
+  }
+  if (parte === "cidades") {
+    return (
+      <svg className="venn venn-cidades" viewBox="0 0 30 18" aria-hidden>
+        <path d="M15 1.5a5.2 5.2 0 0 0-5.2 5.2c0 3.6 5.2 9.8 5.2 9.8s5.2-6.2 5.2-9.8A5.2 5.2 0 0 0 15 1.5Z" className="cheio" />
+        <circle cx="15" cy="6.7" r="1.9" className="furo" />
+      </svg>
+    );
+  }
   if (parte === "inicio") {
     return (
       <svg className="venn venn-inicio" viewBox="0 0 30 18" aria-hidden>
@@ -53,6 +74,8 @@ const TELAS: Array<{ id: Tela; rotulo: string; tecla: string }> = [
   { id: "triagem", rotulo: "Oportunidades", tecla: "o" },
   { id: "sinais", rotulo: "Sinais", tecla: "s" },
   { id: "atualidade", rotulo: "Notícias", tecla: "a" },
+  { id: "destaques", rotulo: "Destaques", tecla: "d" },
+  { id: "cidades", rotulo: "Suas cidades", tecla: "u" },
   { id: "config", rotulo: "Configurações", tecla: "c" },
 ];
 
@@ -61,7 +84,8 @@ function lerEndereco(): { tela: Tela; secao: SecaoConfig } {
   const [a, b] = window.location.hash.replace("#", "").split("/");
   if (a === "fontes") return { tela: "config", secao: "paginas" };
   if (a === "arquivo") return { tela: "config", secao: "execucoes" };
-  if (a === "radar" || !a) return { tela: "inicio", secao: "paginas" };
+  // No celular o app abre direto nas notícias.
+  if (a === "radar" || !a) return { tela: ehCelular() ? "atualidade" : "inicio", secao: "paginas" };
   const secao = SECOES_CONFIG.includes(b as SecaoConfig) ? (b as SecaoConfig) : "paginas";
   return { tela: TELAS.some((t) => t.id === a) ? (a as Tela) : "inicio", secao };
 }
@@ -227,7 +251,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
       <a className="pular" href="#conteudo">Pular para o conteúdo</a>
       <header className="topo">
         <div className="marca">
-          <a href="#inicio" className="marca-link" onClick={(e) => { e.preventDefault(); irPara("inicio"); }}>
+          <a href="#inicio" className="marca-link" onClick={(e) => { e.preventDefault(); irPara(ehCelular() ? "atualidade" : "inicio"); }}>
             <img src="/marca/radar-icone.svg" alt="" />
             <span>Radar</span>
           </a>
@@ -287,6 +311,7 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
           <Conta
             eu={eu} gerenciaAtiva={gerenciaAtiva} nome={nome} foto={foto} membros={membros}
             aoMudar={carregarMembros} aoErro={erro}
+            irPara={irPara}
             aoSair={() => (sb ? sb.auth.signOut() : aviso("No modo demonstração não há sessão para encerrar."))}
           />
         </div>
@@ -317,8 +342,8 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
               />
             )}
             {tela === "sinais" && <Sinais itens={itens} aoAbrir={abrir} />}
-            {tela === "atualidade" && (
-              <Atualidade key={gerenciaAtiva} cidadeInicial={cidadeFoco} aoUsarCidade={() => setCidadeFoco("")} noticias={noticias} setNoticias={(fn) => setNoticias((l) => (l ? fn(l) : l))} podeEditar={podeEditar} aoErro={erro} />
+            {(tela === "atualidade" || tela === "destaques" || tela === "cidades") && (
+              <Atualidade key={`${gerenciaAtiva}-${tela}`} visao={tela === "atualidade" ? "todas" : tela} minhasCidades={minhasCidades} cidadeInicial={tela === "atualidade" ? cidadeFoco : ""} aoUsarCidade={() => setCidadeFoco("")} noticias={noticias} setNoticias={(fn) => setNoticias((l) => (l ? fn(l) : l))} podeEditar={podeEditar} aoErro={erro} />
             )}
             {tela === "config" && (
               <Configuracoes key={gerenciaAtiva} secao={secao} irPara={irParaSecao} podeEditar={podeEditar} eu={eu} gerencia={gerenciaAtiva} itens={itens} membros={membros} foto={foto} aoMudarMembros={carregarMembros} aoErro={erro} aoAviso={aviso} />
@@ -335,6 +360,8 @@ function Painel({ eu, nome, foto }: { eu: string; nome: string | null; foto: str
           </aside>
         </div>
       )}
+
+      {carregado && <ConviteApp />}
 
       {toast && (
         <div className={`toast ${toast.erro ? "erro" : ""}`} role={toast.erro ? "alert" : "status"}>

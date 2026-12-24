@@ -13,10 +13,11 @@ interface Props {
   aoMudar: () => void;
   aoErro: (msg: string) => void;
   aoSair: () => void;
+  irPara?: (tela: "inicio" | "sinais") => void;
 }
 
 // Menu da conta: abre ao passar o mouse, ao focar ou ao clicar na foto. Traz o e-mail diário, as gerências da pessoa e o botão de sair.
-export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro, aoSair }: Props) {
+export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro, aoSair, irPara }: Props) {
   const [aberto, setAberto] = useState(false);
   const fechar = useRef<number | undefined>(undefined);
   const raiz = useRef<HTMLDivElement>(null);
@@ -79,6 +80,36 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
     fechar.current = window.setTimeout(() => setAberto(false), 220);
   }
 
+  // No celular o menu é uma folha que sobe da base: a página de trás não rola enquanto ela está aberta.
+  useEffect(() => {
+    if (!aberto || !window.matchMedia("(max-width: 860px)").matches) return;
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = antes; };
+  }, [aberto]);
+
+  // Arrastar a alça ou o cabeçalho para baixo fecha a folha.
+  const arrasto = useRef<{ y: number; dy: number } | null>(null);
+  const folha = useRef<HTMLDivElement>(null);
+  function comecarArrasto(e: React.TouchEvent) {
+    arrasto.current = { y: e.touches[0].clientY, dy: 0 };
+    if (folha.current) folha.current.style.transition = "none";
+  }
+  function moverArrasto(e: React.TouchEvent) {
+    if (!arrasto.current || !folha.current) return;
+    const dy = Math.max(0, e.touches[0].clientY - arrasto.current.y);
+    arrasto.current.dy = dy;
+    folha.current.style.transform = `translateY(${dy}px)`;
+  }
+  function soltarArrasto() {
+    const a = arrasto.current;
+    arrasto.current = null;
+    if (!folha.current) return;
+    folha.current.style.transition = "";
+    folha.current.style.transform = "";
+    if (a && a.dy > 90) setAberto(false);
+  }
+
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: MouseEvent) => {
@@ -105,15 +136,29 @@ export function Conta({ eu, gerenciaAtiva, nome, foto, membros, aoMudar, aoErro,
       >
         {foto ? <img src={foto} alt="" referrerPolicy="no-referrer" /> : <span className="avatar pequeno">{inicial({ nome, email: eu })}</span>}
       </button>
+      {aberto && <div className="conta-fundo" onClick={() => setAberto(false)} aria-hidden />}
       {aberto && (
-        <div className="conta-painel" role="dialog" aria-label="Conta">
-          <header className="conta-eu">
+        <div className="conta-painel" role="dialog" aria-label="Conta" ref={folha}>
+          <div className="conta-alca" onTouchStart={comecarArrasto} onTouchMove={moverArrasto} onTouchEnd={soltarArrasto} onTouchCancel={soltarArrasto}>
+            <i aria-hidden />
+          </div>
+          <header className="conta-eu" onTouchStart={comecarArrasto} onTouchMove={moverArrasto} onTouchEnd={soltarArrasto} onTouchCancel={soltarArrasto}>
             {foto ? <img src={foto} alt="" referrerPolicy="no-referrer" /> : <span className="avatar">{inicial({ nome, email: eu })}</span>}
             <span>
               <strong>{nome || eu.split("@")[0]}</strong>
               <span>{eu}</span>
             </span>
+            <button type="button" className="conta-fechar" aria-label="Fechar o menu" onClick={() => setAberto(false)}>
+              <svg viewBox="0 0 20 20" aria-hidden><path d="M5 5l10 10M15 5L5 15" /></svg>
+            </button>
           </header>
+
+          {irPara && (
+            <nav className="conta-atalhos" aria-label="Outras telas">
+              <button type="button" onClick={() => { setAberto(false); irPara("inicio"); }}>Início</button>
+              <button type="button" onClick={() => { setAberto(false); irPara("sinais"); }}>Sinais</button>
+            </nav>
+          )}
 
           <section className="conta-email">
             {semColunaGerencias ? (

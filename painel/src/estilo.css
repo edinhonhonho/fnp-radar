@@ -1255,3 +1255,62 @@ button.chip-g:hover { border-color: var(--marinho); color: var(--marinho); }
   .botao-filtros-movel { display: block; width: 100%; padding: 10px 14px; border: 1px solid var(--linha-forte); border-radius: 99px; background: var(--painel); color: var(--texto); font: inherit; font-weight: 700; }
   .atualidade-onde:not(.aberto) { display: none; }
 }
+
+/* ---- Celular: o menu da foto como folha, o convite para instalar e as abas de notícias ---- */
+.venn-destaques .cheio, .venn-cidades .cheio { fill: currentColor; opacity: .55; }
+.abas-topo a.atual .venn-destaques .cheio, .abas-topo a.atual .venn-cidades .cheio { fill: var(--acento, var(--amarelo)); opacity: 1; }
+.venn-cidades .furo { fill: var(--marinho, #0b1b3a); }
+.conta-fundo, .conta-alca, .conta-fechar, .conta-atalhos { display: none; }
+.cidades-chips[aria-label="Suas cidades"] { justify-content: flex-start; margin: 10px 0 0; }
+.cidades-chips button[aria-pressed="true"] { background: var(--marinho); border-color: var(--marinho); color: #fff; }
+.convite-fundo { display: none; }
+
+@media (min-width: 861px) {
+  .abas-topo a.aba-destaques, .abas-topo a.aba-cidades { display: none; }
+}
+
+@media (max-width: 860px) {
+  /* Barra de baixo: notícias primeiro. Início e Sinais ficam no menu da foto. */
+  .abas-topo a.aba-inicio, .abas-topo a.aba-meio { display: none; }
+  .abas-topo a.aba-dir { order: 1; }
+  .abas-topo a.aba-destaques { order: 2; }
+  .abas-topo a.aba-cidades { order: 3; }
+  .abas-topo a.aba-esq { order: 4; }
+
+  .conta-fundo { display: block; position: fixed; inset: 0; z-index: 70; background: #0b1b3a8c; animation: conta-fundo .2s ease-out; }
+  .conta-painel {
+    position: fixed; z-index: 71; left: 0; right: 0; bottom: 0; top: auto; width: auto;
+    max-height: min(88dvh, 100dvh - 40px); overflow-y: auto; overscroll-behavior: contain;
+    border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -12px 40px #0b1b3a66; animation: conta-sobe .26s cubic-bezier(.2, .8, .2, 1);
+    transition: transform .2s ease-out;
+  }
+  .conta-painel::before { display: none; }
+  .conta-alca { display: flex; justify-content: center; position: sticky; top: 0; z-index: 2; padding: 10px 0 2px; background: var(--painel); touch-action: none; }
+  .conta-alca i { width: 40px; height: 5px; border-radius: 99px; background: var(--linha-forte); }
+  .conta-painel .conta-eu { position: sticky; top: 17px; z-index: 2; background: var(--painel); padding-right: 64px; touch-action: none; }
+  .conta-painel .conta-eu > span:not(.avatar) { display: grid; gap: 2px; min-width: 0; }
+  .conta-painel .conta-eu > span:not(.avatar) > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .conta-fechar { display: grid; place-items: center; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--fundo-suave, #eef1f6); color: var(--texto); cursor: pointer; }
+  .conta-fechar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .conta-atalhos { display: flex; gap: 8px; padding: 10px 20px 4px; }
+  .conta-atalhos button { flex: 1; padding: 11px 12px; border: 1px solid var(--linha-forte); border-radius: 99px; background: var(--painel); color: var(--texto); font: inherit; font-weight: 700; }
+  .conta-painel .interruptor, .conta-painel .cidades-form button, .botao-sair { min-height: 44px; }
+  .conta-painel input[type="text"], .conta-painel .cidades-form input { font-size: 16px; } /* 16px evita o zoom automático do iPhone */
+  .conta-rodape { position: sticky; bottom: 0; background: var(--painel); padding-bottom: 12px; }
+
+  .convite-fundo { display: grid; place-items: end center; position: fixed; inset: 0; z-index: 80; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: #0b1b3a99; animation: conta-fundo .2s ease-out; }
+  .convite { width: 100%; max-width: 420px; padding: 24px 22px 20px; border-radius: 22px; background: var(--painel); text-align: center; box-shadow: 0 20px 60px #0b1b3a80; animation: conta-sobe .3s cubic-bezier(.2, .8, .2, 1); }
+  .convite img { border-radius: 14px; }
+  .convite h2 { margin: 12px 0 6px; font-size: 20px; line-height: 1.2; }
+  .convite p { margin: 0 0 14px; color: var(--texto-suave, var(--texto)); line-height: 1.45; }
+  .convite .convite-passos { padding: 10px 12px; border-radius: 12px; background: var(--fundo-suave, #eef1f6); text-align: left; font-size: 14px; }
+  .convite-acoes { display: grid; gap: 8px; }
+  .convite-acoes button { min-height: 46px; border-radius: 99px; font: inherit; font-weight: 700; cursor: pointer; }
+  .convite-principal { border: 0; background: var(--marinho); color: #fff; }
+  .convite-segundo { border: 0; background: transparent; color: var(--texto); }
+}
+
+@keyframes conta-sobe { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes conta-fundo { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .conta-painel, .conta-fundo, .convite, .convite-fundo { animation: none; transition: none; } }

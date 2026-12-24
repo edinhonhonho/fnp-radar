@@ -6,7 +6,12 @@ import { semAcento } from "./formato";
 import { noticiasDasCidades, separarCidade } from "./cidades";
 import { NOME_UF, ROTULO_CATEGORIA, ROTULO_ESCOPO, ROTULO_TEMA, type Categoria, type Escopo, type Noticia } from "./tipos";
 
+export type VisaoNoticias = "todas" | "destaques" | "cidades";
+
 interface Props {
+  /** No celular a página de notícias vira três abas: todas, destaques e as cidades da pessoa. */
+  visao?: VisaoNoticias;
+  minhasCidades?: string[];
   /** Cidade escolhida no Início: abre a página já filtrada por ela, com um mês de notícias. */
   cidadeInicial?: string;
   aoUsarCidade?: () => void;
@@ -81,15 +86,32 @@ interface Filtros {
 
 const PADRAO: Filtros = { texto: "", esferas: [], categorias: [], uf: "", municipio: "", cidade: "", tema: "", assunto: "", dias: 1, destaques: false, ordem: "prioridade" };
 
-export function Atualidade({ cidadeInicial = "", aoUsarCidade, noticias, setNoticias, podeEditar, aoErro }: Props) {
-  const [f, setF] = useState<Filtros>(() => (cidadeInicial ? { ...PADRAO, cidade: cidadeInicial, dias: 30 } : PADRAO));
+const TITULO_VISAO: Record<VisaoNoticias, { titulo: string; lede: string }> = {
+  todas: {
+    titulo: "Notícias",
+    lede: "O que saiu sobre mobilidade urbana e segurança viária na imprensa, nos sites de governo e no Congresso, separado por esfera de governo. Atualiza todo dia às 7h17 e ao meio-dia.",
+  },
+  destaques: {
+    titulo: "Destaques",
+    lede: "O que a equipe marcou como destaque e as notícias nota 5, as que valem ler hoje.",
+  },
+  cidades: {
+    titulo: "Suas cidades",
+    lede: "Notícias que citam as cidades de interesse que você escolheu no menu da sua foto.",
+  },
+};
+
+export function Atualidade({ visao = "todas", minhasCidades = [], cidadeInicial = "", aoUsarCidade, noticias, setNoticias, podeEditar, aoErro }: Props) {
+  const [f, setF] = useState<Filtros>(() =>
+    cidadeInicial ? { ...PADRAO, cidade: cidadeInicial, dias: 30 } : visao === "destaques" ? { ...PADRAO, dias: 7 } : visao === "cidades" ? { ...PADRAO, dias: 14 } : PADRAO,
+  );
   useEffect(() => { if (cidadeInicial) aoUsarCidade?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const mudar = (v: Partial<Filtros>) => setF((x) => ({ ...x, ...v }));
   // No celular o mapa e os filtros ficam recolhidos para a lista de notícias vir primeiro.
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
   // Período inicial: 1 dia; se não houver nada, 2 dias, e assim por diante, até achar notícias.
-  const periodoAuto = useRef(!cidadeInicial);
+  const periodoAuto = useRef(!cidadeInicial && visao === "todas");
   useEffect(() => {
     if (!noticias || !periodoAuto.current) return;
     periodoAuto.current = false;
@@ -107,6 +129,10 @@ export function Atualidade({ cidadeInicial = "", aoUsarCidade, noticias, setNoti
   const comAssunto = gerenciaDaVez() === "mobilidade";
 
   // Primeiro o período e a busca; as contagens dos filtros saem daqui, para mostrar quanto cada opção traria.
+  const idsDasCidades = useMemo(
+    () => (visao === "cidades" && noticias ? new Set(noticiasDasCidades(noticias, minhasCidades).map((n) => n.id)) : null),
+    [visao, noticias, minhasCidades],
+  );
   const baseTodas = useMemo(() => {
     if (!noticias) return [];
     const limite = Date.now() - f.dias * 86400000;
@@ -114,12 +140,14 @@ export function Atualidade({ cidadeInicial = "", aoUsarCidade, noticias, setNoti
     return noticias.filter((n) => {
       if (quando(n).getTime() < limite) return false;
       if (f.destaques && !n.destaque) return false;
+      if (visao === "destaques" && !(n.destaque || n.nota >= 5)) return false;
+      if (idsDasCidades && !idsDasCidades.has(n.id)) return false;
       if (f.tema && !n.temas.includes(f.tema)) return false;
       if (f.cidade && noticiasDasCidades([n], [f.cidade]).length === 0) return false;
       if (termo && !semAcento(`${n.titulo} ${n.resumo ?? ""} ${n.veiculo ?? ""} ${n.municipio ?? ""}`).includes(termo)) return false;
       return true;
     });
-  }, [noticias, f.dias, f.destaques, f.tema, f.texto, f.cidade]);
+  }, [noticias, f.dias, f.destaques, f.tema, f.texto, f.cidade, visao, idsDasCidades]);
 
   const base = useMemo(
     () => baseTodas.filter((n) => !comAssunto || f.assunto === "" || (f.assunto === "seguranca") === seguranca(n)),
@@ -194,7 +222,7 @@ export function Atualidade({ cidadeInicial = "", aoUsarCidade, noticias, setNoti
     return (
       <div className="atualidade">
         <header className="pagina-cabeca">
-          <h1>Notícias</h1>
+          <h1>{TITULO_VISAO[visao].titulo}</h1>
         </header>
         <div className="vazio">
           <p>
@@ -209,11 +237,17 @@ export function Atualidade({ cidadeInicial = "", aoUsarCidade, noticias, setNoti
   return (
     <div className="atualidade">
       <header className="pagina-cabeca">
-        <h1>Notícias</h1>
-        <p className="lede">
-          O que saiu sobre mobilidade urbana e segurança viária na imprensa, nos sites de governo e no Congresso, separado por esfera de
-          governo. Atualiza todo dia às 7h17 e ao meio-dia.
-        </p>
+        <h1>{TITULO_VISAO[visao].titulo}</h1>
+        <p className="lede">{TITULO_VISAO[visao].lede}</p>
+        {visao === "cidades" && minhasCidades.length > 0 && (
+          <p className="cidades-chips" aria-label="Suas cidades">
+            {minhasCidades.map((c) => (
+              <button key={c} type="button" aria-pressed={f.cidade === c} onClick={() => mudar({ cidade: f.cidade === c ? "" : c })}>
+                {separarCidade(c).nome}
+              </button>
+            ))}
+          </p>
+        )}
       </header>
 
       <div className="atualidade-corpo">
@@ -314,12 +348,12 @@ export function Atualidade({ cidadeInicial = "", aoUsarCidade, noticias, setNoti
                   </button>
                 ))}
               </div>
-              <button className="opcao opcao-destaque" aria-pressed={f.destaques} onClick={() => mudar({ destaques: !f.destaques })}>
+              {visao === "todas" && <button className="opcao opcao-destaque" aria-pressed={f.destaques} onClick={() => mudar({ destaques: !f.destaques })}>
                 <svg viewBox="0 0 20 20" aria-hidden>
                   <path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z" />
                 </svg>
                 Destaques
-              </button>
+              </button>}
             </div>
           </div>
           <p className="noticias-conta">
@@ -342,7 +376,15 @@ export function Atualidade({ cidadeInicial = "", aoUsarCidade, noticias, setNoti
           </p>
           {lista.length === 0 && (
             <div className="vazio">
-              <p>{noticias.length === 0 ? "Nenhuma notícia ainda. Elas aparecem depois da próxima rodada do robô." : "Nenhuma notícia com esses filtros."}</p>
+              <p>
+                {visao === "cidades" && minhasCidades.length === 0
+                  ? "Você ainda não escolheu cidades. No menu da sua foto, em cidades de interesse, inclua as que você acompanha."
+                  : noticias.length === 0
+                    ? "Nenhuma notícia ainda. Elas aparecem depois da próxima rodada do robô."
+                    : visao === "cidades"
+                      ? "Nenhuma notícia das suas cidades neste período. Aumente o período acima."
+                      : "Nenhuma notícia com esses filtros."}
+              </p>
             </div>
           )}
           {grupos.map(([dia, ns]) => (
