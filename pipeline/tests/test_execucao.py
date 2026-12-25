@@ -729,3 +729,52 @@ def test_google_noticias_tenta_de_novo_depois_do_429(monkeypatch):
             assert False
         except httpx.HTTPStatusError:
             pass
+
+
+def test_quem_tem_cidades_recebe_um_email_so_com_a_secao_das_cidades(monkeypatch):
+    from radar import principal, resumo
+
+    enviados = []
+
+    class SMTPFalso:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def login(self, u, s): pass
+        def send_message(self, msg, to_addrs=None): enviados.append((list(to_addrs), msg))
+
+    monkeypatch.setattr(resumo.smtplib, "SMTP_SSL", SMTPFalso)
+    monkeypatch.setattr(resumo, "ultimo_email_em", lambda banco, g: None)
+    monkeypatch.setattr(resumo, "noticias_desde", lambda banco, d, g, ja: [])
+    monkeypatch.setattr(resumo, "resumir_outras", lambda *a, **k: [])
+
+    class Banco:
+        def selecionar(self, tabela, params=None, limite=10000):
+            return [
+                {"email": "ana@fnp.org.br", "gerencias": ["mobilidade"], "recebe_email": True, "cidades": ["Fortaleza, CE"]},
+                {"email": "caio@fnp.org.br", "gerencias": ["mobilidade"], "recebe_email": True, "cidades": ["Recife"]},
+                {"email": "bia@fnp.org.br", "gerencias": ["mobilidade"], "recebe_email": True, "cidades": None},
+            ]
+
+    class Ex:
+        def __init__(self): self.estat, self.logs = {}, []
+        def info(self, *a): self.logs.append(a)
+        def erro(self, *a): self.logs.append(a)
+
+    cfg = type("C", (), {"resumo_para": [], "smtp_usuario": "u", "smtp_senha": "s", "smtp_host": "h", "smtp_porta": 465,
+                          "painel_url": "https://radar.exemplo", "seco": False})()
+    fortaleza = {"titulo": "Fortaleza amplia ciclovias", "url": "https://x/1", "escopo": "municipal", "uf": "CE", "municipio": "Fortaleza",
+                 "nota": 5, "resumo": "r", "motivo": "m", "veiculo": "Jornal"}
+    contran = {"titulo": "Contran muda regra", "url": "https://x/2", "escopo": "federal", "nota": 5, "resumo": "r", "motivo": "m", "veiculo": "Jornal"}
+    principal._enviar_emails(cfg, Banco(), None, Ex(), "mobilidade", __import__("datetime").date(2026, 12, 25), {}, [], [fortaleza, contran])
+
+    por_destino = {tuple(para): msg for para, msg in enviados}
+    assert set(por_destino) == {("ana@fnp.org.br",), ("bia@fnp.org.br", "caio@fnp.org.br")}
+    ana = por_destino[("ana@fnp.org.br",)]
+    corpo = ana.get_body(("html",)).get_content()
+    assert "Notícias das suas cidades" in corpo and "Para ler hoje" in corpo
+    assert corpo.count("Fortaleza amplia ciclovias") == 1  # aparece na seção das cidades, não de novo em "Para ler hoje"
+    assert "das suas cidades" in ana["Subject"]
+    geral = por_destino[("bia@fnp.org.br", "caio@fnp.org.br")].get_body(("html",)).get_content()
+    assert "Notícias das suas cidades" not in geral and "Fortaleza amplia ciclovias" in geral
+    assert len(enviados) == 2  # nenhum e-mail separado só de cidades

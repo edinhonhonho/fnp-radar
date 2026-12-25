@@ -384,38 +384,68 @@ def _enviar_emails(cfg, banco, cliente, ex, gerencia, hoje, perfil, novas, notic
     texto_md = resumo.markdown(destaque, ex.estat, noticias_novas, gerencia)
     resumo.escrever_resumo_actions(texto_md)
     ler_hoje, outras = resumo.dividir_noticias(noticias_novas)
+    smtp_ok = bool(cfg.smtp_usuario and cfg.smtp_senha)
+    # Quem tem cidades de interesse com notícia nova recebe um e-mail só: o do dia, com a seção das suas cidades na frente.
+    com_cidades: dict[str, tuple[list[dict], list[str]]] = {}
+    if noticias_novas and not cfg.seco and smtp_ok:
+        try:
+            for pessoa in resumo.pessoas_com_cidades(cfg, banco, gerencia):
+                achadas = resumo.noticias_das_cidades(noticias_novas, pessoa["cidades"])
+                if achadas:
+                    com_cidades[pessoa["email"].lower()] = (achadas, pessoa["cidades"])
+        except Exception as e:  # noqa: BLE001
+            ex.erro("Cidades de interesse falharam: %s: %s", type(e).__name__, str(e)[:200])
+    atendidos: set[str] = set()
     if (destaque or ler_hoje or outras) and not cfg.seco:
-        if not (cfg.smtp_usuario and cfg.smtp_senha):
+        if not smtp_ok:
             ex.info("E-mail diário desligado: faltam os secrets SMTP_USUARIO e SMTP_SENHA no GitHub")
         else:
             try:
                 para, origem = resumo.destinatarios(cfg, banco, gerencia)
                 frases = resumo.resumir_outras(cliente, cfg, outras, gerencia)
-                ok = resumo.enviar_email(
-                    cfg, para, resumo.assunto(destaque, ler_hoje, outras, hoje, gerencia), texto_md,
-                    resumo.html_email(destaque, cfg.painel_url, noticias_novas, frases, hoje, gerencia), gerencia,
-                )
-                if ok:
+                grupo = [e for e in para if e.lower() not in com_cidades]
+                pessoais = [e for e in para if e.lower() in com_cidades]
+                enviados, falhou = 0, False
+                if grupo:
+                    ok = resumo.enviar_email(
+                        cfg, grupo, resumo.assunto(destaque, ler_hoje, outras, hoje, gerencia), texto_md,
+                        resumo.html_email(destaque, cfg.painel_url, noticias_novas, frases, hoje, gerencia), gerencia,
+                    )
+                    enviados += len(grupo) if ok else 0
+                    falhou = falhou or not ok
+                for email in pessoais:
+                    achadas, cidades = com_cidades[email.lower()]
+                    ok = resumo.enviar_email(
+                        cfg, [email], resumo.assunto(destaque, ler_hoje, outras, hoje, gerencia, len(achadas)),
+                        resumo.texto_com_cidades(texto_md, achadas),
+                        resumo.html_email(destaque, cfg.painel_url, noticias_novas, frases, hoje, gerencia, achadas, cidades), gerencia,
+                    )
+                    if ok:
+                        enviados += 1
+                        atendidos.add(email.lower())
+                    falhou = falhou or not ok
+                if enviados:
                     ex.estat["email_enviado"] = 1  # a próxima rodada da manhã leva só o que vier depois deste e-mail
-                    ex.info("E-mail diário enviado para %d pessoas (%s)", len(para), origem)
+                    ex.info("E-mail diário enviado para %d pessoas (%s), %d com a seção das suas cidades", enviados, origem, len(atendidos))
                 elif not para:
                     ex.info("E-mail diário: ninguém da equipe está com o recebimento ligado")
                 else:
                     ex.erro("E-mail diário não saiu: confira SMTP_USUARIO e SMTP_SENHA")
+                if enviados and falhou:
+                    ex.erro("E-mail diário: parte da equipe não recebeu; veja os erros de envio acima")
             except Exception as e:  # noqa: BLE001
                 ex.erro("E-mail diário falhou: %s: %s", type(e).__name__, str(e)[:200])
-    # ------------------------------------------------------------------ cidades de interesse
-    if noticias_novas and not cfg.seco and cfg.smtp_usuario and cfg.smtp_senha:
+    # ------------------------------------------------------------------ cidades de interesse sem e-mail do dia
+    # Se o dia não tinha nada além das notícias das cidades, essas pessoas recebem só a seção delas.
+    sobra = {e: v for e, v in com_cidades.items() if e not in atendidos}
+    if sobra and not (destaque or ler_hoje or outras):
         try:
             enviados = 0
-            for pessoa in resumo.pessoas_com_cidades(cfg, banco, gerencia):
-                achadas = resumo.noticias_das_cidades(noticias_novas, pessoa["cidades"])
-                if not achadas:
-                    continue
+            for email, (achadas, cidades) in sobra.items():
                 ok = resumo.enviar_email(
-                    cfg, [pessoa["email"]],
+                    cfg, [email],
                     f"{resumo.rotulo(gerencia)}: {len(achadas)} {'notícia cita' if len(achadas) == 1 else 'notícias citam'} as suas cidades",
-                    resumo.texto_cidades(achadas), resumo.html_cidades(achadas, pessoa["cidades"], cfg.painel_url, hoje), gerencia,
+                    resumo.texto_cidades(achadas), resumo.html_cidades(achadas, cidades, cfg.painel_url, hoje), gerencia,
                 )
                 enviados += 1 if ok else 0
             if enviados:

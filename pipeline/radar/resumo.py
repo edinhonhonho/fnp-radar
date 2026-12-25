@@ -144,8 +144,11 @@ def rotulo(gerencia: str = "mobilidade") -> str:
     return "Radar meio ambiente" if gerencia == "meio_ambiente" else "Radar mobilidade"
 
 
-def assunto(oportunidades: list[dict], ler_hoje: list[dict], outras: list[dict], hoje: date, gerencia: str = "mobilidade") -> str:
+def assunto(oportunidades: list[dict], ler_hoje: list[dict], outras: list[dict], hoje: date, gerencia: str = "mobilidade",
+            cidades: int = 0) -> str:
     partes = []
+    if cidades:
+        partes.append(f"{cidades} {'notícia' if cidades == 1 else 'notícias'} das suas cidades")
     if oportunidades:
         partes.append(f"{len(oportunidades)} {'oportunidade nova' if len(oportunidades) == 1 else 'oportunidades novas'}")
     if ler_hoje:
@@ -233,17 +236,26 @@ def _prazo_etiqueta(iso: str | None, hoje: date) -> str:
 
 
 def html_email(itens: list[dict], painel_url: str, noticias: list[dict] | None = None, frases: list[str] | None = None,
-               hoje: date | None = None, gerencia: str = "mobilidade") -> str:
+               hoje: date | None = None, gerencia: str = "mobilidade", cidades: list[dict] | None = None,
+               minhas_cidades: list[str] | None = None) -> str:
+    """E-mail do dia. Com `cidades`, abre com a seção "Notícias das suas cidades" (personalizada) e tira essas
+    notícias de "Para ler hoje", para não aparecerem duas vezes."""
     hoje = hoje or date.today()
     rot = rotulo(gerencia)
     noticias = noticias or []
     frases = frases or []
+    cidades = cidades or []
     ler_hoje, outras = dividir_noticias(noticias)
+    if cidades:
+        ja = {n["url"] for n in cidades}
+        ler_hoje = [n for n in ler_hoje if n["url"] not in ja]
     base = painel_url.rstrip("/") if painel_url else ""
     corpo = []
 
     # Uma frase no topo diz o que tem no e-mail, sem precisar rolar.
     partes = []
+    if cidades:
+        partes.append(f"{len(cidades)} {'notícia' if len(cidades) == 1 else 'notícias'} das suas cidades")
     if itens:
         partes.append(f"{len(itens)} {'oportunidade nova' if len(itens) == 1 else 'oportunidades novas'}")
     if ler_hoje:
@@ -252,6 +264,9 @@ def html_email(itens: list[dict], painel_url: str, noticias: list[dict] | None =
         partes.append(f"{len(outras)} {'outra notícia' if len(outras) == 1 else 'outras notícias'} resumidas")
     chamada = (", ".join(partes[:-1]) + " e " + partes[-1]) if len(partes) > 1 else (partes[0] if partes else "Nada novo")
     chamada = chamada[0].upper() + chamada[1:] + "."
+
+    if cidades:
+        corpo.append(_secao("Notícias das suas cidades", ", ".join(minhas_cidades or []), _cartoes_cidades(cidades)))
 
     if itens:
         cartoes = []
@@ -427,10 +442,7 @@ def pessoas_com_cidades(cfg, banco, gerencia: str = "mobilidade") -> list[dict]:
     ]
 
 
-def html_cidades(noticias: list[dict], cidades: list[str], painel_url: str, hoje: date | None = None) -> str:
-    hoje = hoje or date.today()
-    base = painel_url.rstrip("/") if painel_url else ""
-    lista = ", ".join(cidades)
+def _cartoes_cidades(noticias: list[dict]) -> str:
     cartoes = []
     for n in noticias:
         lugar = " · ".join(x for x in [_lugar(n), n.get("veiculo") or ""] if x)
@@ -438,6 +450,14 @@ def html_cidades(noticias: list[dict], cidades: list[str], painel_url: str, hoje
 <div style="font:700 12px/1.4 {FONTE};color:{VERDE}">Notícia<span style="font-weight:400;color:{TEXTO_2}">{' · ' + html.escape(lugar) if lugar else ''}</span>{_selo_fnp(n)}</div>
 <a href="{html.escape(n['url'])}" style="display:block;margin:5px 0 0;font:800 17px/1.35 {FONTE};color:{MARINHO};text-decoration:none">{html.escape(n['titulo'])}</a>
 <div style="font:400 14px/1.55 {FONTE};color:#33415c;margin:6px 0 0">{html.escape(n.get('resumo') or '')}</div>"""))
+    return "".join(cartoes)
+
+
+def html_cidades(noticias: list[dict], cidades: list[str], painel_url: str, hoje: date | None = None) -> str:
+    hoje = hoje or date.today()
+    base = painel_url.rstrip("/") if painel_url else ""
+    lista = ", ".join(cidades)
+    cartoes = [_cartoes_cidades(noticias)]
     chamada = f"{len(noticias)} {'notícia nova cita' if len(noticias) == 1 else 'notícias novas citam'} as suas cidades."
     botao = (f'<a href="{html.escape(base)}" style="display:inline-block;padding:12px 22px;border-radius:99px;background:{MARINHO};'
              f'color:#ffffff;font:700 14px {FONTE};text-decoration:none">Abrir o radar</a>') if base else ""
@@ -456,6 +476,11 @@ def html_cidades(noticias: list[dict], cidades: list[str], painel_url: str, hoje
 <tr><td class="px" style="padding:18px 32px 24px;background:{FUNDO};border-radius:0 0 12px 12px;border-top:1px solid {LINHA}">
 <p style="font:400 12px/1.55 {FONTE};color:{TEXTO_2};margin:0">Você recebe este aviso porque escolheu cidades de interesse. Para mudar a lista, abra o painel e clique na sua foto no canto de cima.</p></td></tr>
 </table></td></tr></table></body></html>"""
+
+
+def texto_com_cidades(texto: str, achadas: list[dict]) -> str:
+    """Versão em texto do e-mail do dia com a seção das cidades na frente."""
+    return "### Notícias das suas cidades\n\n" + texto_cidades(achadas) + "\n\n" + texto
 
 
 def texto_cidades(noticias: list[dict]) -> str:
